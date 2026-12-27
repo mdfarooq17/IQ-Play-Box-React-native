@@ -10,7 +10,7 @@ import {addProfile, removeProfile, renameProfile, selectProfile} from './src/pro
 import type {PlayerProfiles} from './src/profiles';
 
 import {open} from '@op-engineering/op-sqlite';
-import {loadProfiles, saveProfiles} from './profileStore';
+import {loadProfiles, saveProfiles} from './src/profileStore';
 
 let database: ReturnType<typeof open> | undefined;
 function getDatabase() {
@@ -116,7 +116,7 @@ export default function App(): React.JSX.Element {
   if (!profileCreated) {
     return (
       <SafeAreaView style={styles.root}>
-        <StatusBar backgroundColor={colors.primaryDark} barStyle="light-content" />
+        <StatusBar barStyle="dark-content" />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.welcome}>
           <View style={styles.logo}><Text style={styles.logoText}>IQ</Text></View>
           <Text style={styles.welcomeTitle}>IQ Play Box</Text>
@@ -137,7 +137,7 @@ export default function App(): React.JSX.Element {
 
   return (
     <SafeAreaView style={styles.root}>
-      <StatusBar backgroundColor={colors.primaryDark} barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
         <View><Text style={styles.headerTitle}>IQ Play Box</Text><Text style={styles.headerSubtitle}>Hi, {playerName}!</Text></View>
         <View style={styles.diamondPill}><Text style={styles.diamondText}>💎 0</Text></View>
