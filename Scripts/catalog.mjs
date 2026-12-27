@@ -25,5 +25,5 @@ for (const folder of readdirSync('Games',{withFileTypes:true})) {
     diamondPrice:m.defaultPrice,subtitle:m.subtitle,available:m.status==='playable'});
 }
 const lines = games.sort((a,b)=>a.order-b.order).map(({order,...game})=>
-  '  {...'+JSON.stringify(game)+", cover: require('./art/"+game.id+".png')},");
+  '  '+JSON.stringify(game).slice(0,-1)+", cover: require('./art/"+game.id+".png')},");
 writeFileSync(app+'/src/listings.ts','export const listings = [\n'+lines.join('\n')+'\n] as const;\n');
