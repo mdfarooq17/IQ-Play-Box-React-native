@@ -6,13 +6,18 @@ import {
 import {colors, spacing} from './src/theme';
 import {filterPreviewGames, gameCategories} from './src/catalog';
 import type {FilterCategory, GamePreview} from './src/catalog';
+import {addProfile, removeProfile, renameProfile, selectProfile} from './src/profiles';
+import type {PlayerProfiles} from './src/profiles';
 
 type Tab = 'Games' | 'Activities' | 'Diamonds' | 'Profile';
 
 export default function App(): React.JSX.Element {
-  const [playerName, setPlayerName] = useState('Guest Player');
+  const [profiles, setProfiles] = useState<PlayerProfiles>({players: [], activeId: null});
   const [draftName, setDraftName] = useState('');
-  const [profileCreated, setProfileCreated] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const playerName = profiles.players.find(player => player.id === profiles.activeId)?.nickname ?? 'Guest Player';
+  const profileCreated = profiles.activeId !== null && !editingProfile;
   const [tab, setTab] = useState<Tab>('Games');
   const [category, setCategory] = useState<FilterCategory>('All');
   const [query, setQuery] = useState('');
@@ -23,13 +28,28 @@ export default function App(): React.JSX.Element {
     setSelectedGame(game);
   }
   function begin() {
-    const cleaned = draftName.trim();
-    if (cleaned.length < 2 || cleaned.length > 18) {
-      Alert.alert('Choose a nickname', 'Please enter 2 to 18 characters.');
-      return;
+    try {
+      const cleaned = draftName.trim();
+      if (editingProfile && profiles.activeId) {
+        setProfiles(previous => renameProfile(previous, previous.activeId!, cleaned));
+      } else {
+        const id = 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+        setProfiles(previous => addProfile(previous, {id, nickname: cleaned}));
+      }
+      setProfileError('');
+      setEditingProfile(false);
+      setTab('Games');
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : 'Unable to update player');
     }
-    setPlayerName(cleaned);
-    setProfileCreated(true);
+  }
+  function deleteCurrentProfile() {
+    if (!profiles.activeId) {return;}
+    const id = profiles.activeId;
+    Alert.alert('Remove player?', 'This preview only stores players in memory. Permanent deletion will be implemented with local storage.', [
+      {text: 'Cancel', style: 'cancel'},
+      {text: 'Remove', style: 'destructive', onPress: () => setProfiles(previous => removeProfile(previous, id))},
+    ]);
   }
 
   if (!profileCreated) {
@@ -41,11 +61,14 @@ export default function App(): React.JSX.Element {
           <Text style={styles.welcomeTitle}>IQ Play Box</Text>
           <Text style={styles.welcomeSubtitle}>Your world of games and learning</Text>
           <View style={styles.form}>
-            <Text style={styles.label}>Create your player</Text>
+            <Text style={styles.label}>{editingProfile ? 'Edit your player' : 'Create your player'}</Text>
             <TextInput style={styles.field} placeholder="Player nickname" placeholderTextColor="#938BA6" maxLength={18}
               value={draftName} onChangeText={setDraftName} accessibilityLabel="Player nickname" />
-            <PrimaryButton label="Start Exploring" onPress={begin} />
-            <Text style={styles.small}>This is a temporary in-memory preview. Local profiles will be added in Phase 3.</Text>
+            {profileError ? <Text style={styles.error}>{profileError}</Text> : null}
+            <PrimaryButton label={editingProfile ? 'Save player' : 'Start Exploring'} onPress={begin} />
+            {editingProfile && <PrimaryButton label="Cancel" onPress={() => {setEditingProfile(false); setProfileError('');}} />}
+            {!editingProfile && profiles.players.length > 0 && <PrimaryButton label="Choose existing player" onPress={() => setEditingProfile(false)} />}
+            <Text style={styles.small}>Profiles are temporary until SQLite is integrated. They reset when the app restarts.</Text>
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -100,8 +123,18 @@ export default function App(): React.JSX.Element {
           <View style={styles.panel}>
             <Text style={styles.section}>Player profile</Text>
             <Text style={styles.body}>Nickname: {playerName}</Text>
-            <Text style={styles.small}>You are browsing as a local guest. Firebase sign-in, multiple profiles and logout will be added later.</Text>
-            <PrimaryButton label="Change nickname (preview)" onPress={() => { setDraftName(playerName); setProfileCreated(false); }} />
+            <Text style={styles.small}>Local guest profiles. Email sign-in and logout will be integrated later. This preview resets on restart.</Text>
+            <Text style={styles.label}>Choose a player</Text>
+            {profiles.players.map(player => <Pressable key={player.id} accessibilityRole="button"
+              accessibilityState={{selected: player.id === profiles.activeId}}
+              style={[styles.profileOption, player.id === profiles.activeId && styles.profileSelected]}
+              onPress={() => setProfiles(previous => selectProfile(previous, player.id))}>
+              <Text style={styles.cardTitle}>{player.nickname}</Text>
+              <Text style={styles.cardSubtitle}>{player.id === profiles.activeId ? 'Current player' : 'Switch player'}</Text>
+            </Pressable>)}
+            <PrimaryButton label="Add player" onPress={() => {setDraftName(''); setProfileError(''); setEditingProfile(true);}} />
+            <PrimaryButton label="Change nickname" onPress={() => {setDraftName(playerName); setProfileError(''); setEditingProfile(true);}} />
+            <PrimaryButton label="Remove current player" onPress={deleteCurrentProfile} />
           </View>
         )}
       </ScrollView>
@@ -171,4 +204,7 @@ const styles = StyleSheet.create({
   tabTextActive: {color: colors.primaryDark},
   primaryButton: {backgroundColor: colors.primary, paddingVertical: 15, borderRadius: 13, alignItems: 'center', marginTop: 5},
   primaryButtonText: {color: '#FFFFFF', fontSize: 16, fontWeight: '800'},
+  profileOption: {borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12},
+  profileSelected: {borderColor: colors.primary, backgroundColor: '#F1EBFF'},
+  error: {color: '#B42318', fontSize: 13},
 });

@@ -25,6 +25,9 @@ New-Item -ItemType Directory -Force -Path $targetSrc | Out-Null
 Copy-Item (Join-Path $src "App.tsx") (Join-Path $app "App.tsx") -Force
 Copy-Item (Join-Path $src "catalog.ts") (Join-Path $targetSrc "catalog.ts") -Force
 Copy-Item (Join-Path $src "theme.ts") (Join-Path $targetSrc "theme.ts") -Force
+Copy-Item (Join-Path $src "profiles.ts") (Join-Path $targetSrc "profiles.ts") -Force
+New-Item -ItemType Directory -Force -Path (Join-Path $targetSrc "tests") | Out-Null
+Copy-Item (Join-Path $src "tests/profiles.test.mjs") (Join-Path $targetSrc "tests/profiles.test.mjs") -Force
 Write-Host "Native scaffold created in IQ-Play-Box-App." -ForegroundColor Green
 Write-Host "Next: cd IQ-Play-Box-App; npm start; (new PowerShell) npm run android" -ForegroundColor Yellow
 Write-Host "Do not add Firebase/AdMob yet. First verify the offline app shell works." -ForegroundColor Yellow
