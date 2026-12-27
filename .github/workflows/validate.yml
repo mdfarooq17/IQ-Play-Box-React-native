@@ -1,0 +1,31 @@
+name: Validate IQ Play Box foundation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Templates/native-app/**'
+      - 'Scripts/**'
+      - '.github/workflows/**'
+  pull_request:
+    paths:
+      - 'Templates/native-app/**'
+      - 'Scripts/**'
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  profile-tests:
+    name: Profile model unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run profile state tests (Node type stripping)
+        run: node --experimental-strip-types --test Templates/native-app/tests/profiles.test.mjs
