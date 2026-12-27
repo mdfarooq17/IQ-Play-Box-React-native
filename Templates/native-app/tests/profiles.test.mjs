@@ -31,9 +31,19 @@ test('deleting selected profile chooses remaining player', () => {
 test('rejects duplicate ids, invalid names and too many players', () => {
   let state = {players: [], activeId: null};
   assert.throws(() => addProfile(state, {id: 'a', nickname: 'X'}));
+  const first = addProfile(state, {id: '1', nickname: 'First'});
+  assert.throws(() => addProfile(first, {id: '1', nickname: 'Second'}), /ID already exists/);
   for(let i=0;i<8;i++) state = addProfile(state,{id:String(i),nickname:'Player '+i});
   assert.throws(() => addProfile(state, {id: 'x', nickname: 'Player X'}));
-  assert.throws(() => addProfile(state, {id: '1', nickname: 'Player X'}));
   assert.throws(() => selectProfile(state, 'missing'));
   assert.throws(() => renameProfile(state,'missing','Yes'));
+});
+
+test('failed edits preserve the selected player and nickname', () => {
+  const state = addProfile({players: [], activeId: null}, {id: 'a', nickname: 'Alpha'});
+  for (const name of ['   ', ' A ', 'x'.repeat(19)]) {
+    assert.throws(() => renameProfile(state, 'a', name), /between 2 and 18/);
+  }
+  assert.equal(state.activeId, 'a');
+  assert.equal(state.players[0].nickname, 'Alpha');
 });

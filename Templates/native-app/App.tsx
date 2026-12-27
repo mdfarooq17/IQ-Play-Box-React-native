@@ -31,10 +31,10 @@ export default function App(): React.JSX.Element {
     try {
       const cleaned = draftName.trim();
       if (profileFormMode === 'edit' && profiles.activeId) {
-        setProfiles(previous => renameProfile(previous, previous.activeId!, cleaned));
+        setProfiles(renameProfile(profiles, profiles.activeId, cleaned));
       } else {
         const id = 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-        setProfiles(previous => addProfile(previous, {id, nickname: cleaned}));
+        setProfiles(addProfile(profiles, {id, nickname: cleaned}));
       }
       setProfileError('');
       setProfileFormMode(null);
@@ -48,7 +48,7 @@ export default function App(): React.JSX.Element {
     const id = profiles.activeId;
     Alert.alert('Remove player?', 'This preview only stores players in memory. Permanent deletion will be implemented with local storage.', [
       {text: 'Cancel', style: 'cancel'},
-      {text: 'Remove', style: 'destructive', onPress: () => setProfiles(previous => removeProfile(previous, id))},
+      {text: 'Remove', style: 'destructive', onPress: () => {setProfiles(removeProfile(profiles, id)); setDraftName(''); setProfileError('');}},
     ]);
   }
 

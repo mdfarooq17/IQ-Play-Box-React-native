@@ -1,13 +1,19 @@
-name: Android debug APK (on demand)
+name: Android offline preview APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-debug.yml'
+      - 'Scripts/bootstrap-react-native.ps1'
+      - 'Templates/native-app/**'
 
 permissions:
   contents: read
 
 jobs:
-  android-debug:
+  android-preview:
     runs-on: ubuntu-latest
     timeout-minutes: 65
     steps:
@@ -29,15 +35,25 @@ jobs:
         run: ./Scripts/bootstrap-react-native.ps1
       - name: Run local profile tests
         run: node --experimental-strip-types --test IQ-Play-Box-App/src/tests/profiles.test.mjs
-      - name: Build offline debug APK
+      - name: Build standalone test APK with template signing
         working-directory: IQ-Play-Box-App/android
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
-      - name: Upload Android debug APK
+          ./gradlew assembleRelease --no-daemon --stacktrace
+      - name: Verify signature, app ID and embedded JavaScript
+        working-directory: IQ-Play-Box-App/android/app/build/outputs/apk/release
+        run: |
+          build_tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$build_tools/apksigner" verify app-release.apk
+          "$build_tools/aapt2" dump badging app-release.apk > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.skyfartechdigital.iqplaybox'" "$RUNNER_TEMP/badging.txt"
+          unzip -p app-release.apk assets/index.android.bundle > "$RUNNER_TEMP/index.android.bundle"
+          test -s "$RUNNER_TEMP/index.android.bundle"
+          mv app-release.apk IQ-Play-Box-preview.apk
+      - name: Upload Android test APK
         uses: actions/upload-artifact@v4
         with:
-          name: iq-play-box-debug-apk
-          path: IQ-Play-Box-App/android/app/build/outputs/apk/debug/app-debug.apk
+          name: iq-play-box-preview
+          path: IQ-Play-Box-App/android/app/build/outputs/apk/release/IQ-Play-Box-preview.apk
           if-no-files-found: error
           retention-days: 7

@@ -1,5 +1,13 @@
 # Testing and Quality Assurance
-Version 1.0 | No tests claimed to have passed in new React Native repository yet.
+## Android preview
+
+1. Open [Android offline preview APK](https://github.com/mdfarooq17/IQ-Play-Box-React-native/actions/workflows/android-debug.yml). Changes to the app template, bootstrap script or build workflow on main start a build. You can also choose **Run workflow** on main.
+2. Open a successful run and download **iq-play-box-preview** under Artifacts within seven days. Extract the ZIP. The file inside is **IQ-Play-Box-preview.apk**.
+3. Use a test phone. This build uses the generated template's test key and a release bundle so Metro can stay off. Never publish this APK. The workflow checks signing, package ID and a nonempty bundled script.
+4. After installing, enable airplane mode before opening. Verify the player form loads without a computer. Try a one-letter nickname, then a valid name. Confirm an invalid edit leaves the original name intact.
+5. Create and switch between two players. Search games, open details, then return. Delete both players and check that the form is blank. Close the app completely and reopen offline. Temporary players reset in this prototype.
+
+Record the commit, phone model, Android version and result. A successful build alone does not confirm offline launch.
 
 ## Test pyramid
 - Unit: pricing, wallet transactions, navigation reducers, schema validation, manifest parsing.
