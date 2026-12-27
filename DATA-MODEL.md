@@ -5,6 +5,12 @@ Version 1.0 | Proposed SQLite + Firestore schema; finalize after account/profile
 
 The mobile preview opens iqplaybox.sqlite with OP-SQLite 19.0.8. The profiles table stores id, nickname and is_active. A single batch saves up to eight players with exactly one selected when any exist. Read failures offer retry and never initialize a replacement roster. An uninstall or app data reset can remove these local profiles.
 
+## Offline wallet trial
+
+The diamond_entries table records owner, mode, unique source, optional game, signed delta and creation time. Sum deltas for balance. One purchase row acts as the receipt and entitlement, even at zero cost. A conditional insert checks the active profile, price and remaining funds together. A profile deletion trigger clears its entries. Test transactions use preview mode only.
+
+The shared game_prices table keeps the last accepted nonnegative integer price per game. cachePrice accepts only increasing positive integer revisions. The packaged price applies until a trusted update arrives. Admin publishing and Firebase synchronization remain pending.
+
 ## Proposed extensions
 
 Migrate the existing profiles table before adding the columns below. Preserve IDs, nickname and active selection.

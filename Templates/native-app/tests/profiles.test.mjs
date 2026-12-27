@@ -110,3 +110,71 @@ test('damaged selection is reported without erasing rows', async t => {
   await assert.rejects(loadProfiles(db), /selection/);
   assert.equal((await db.execute('SELECT * FROM profiles')).rows.length, 1);
 });
+
+import {initWallet, readWallet, startPreview, unlock, owns, cachePrice, priceFor} from '../wallet.ts';
+
+const puzzle = {id:'puzzle', diamondPrice:20, available:false};
+async function setup(t) {
+  const db = storage(t);
+  await loadProfiles(db);
+  await saveProfiles(db, {players:[{id:'a',nickname:'Alpha'},{id:'b',nickname:'Beta'}],activeId:'a'});
+  await initWallet(db);
+  await startPreview(db, 'a');
+  return db;
+}
+
+test('repeat credits and unlocks stay unique after restart, independent of price', async t => {
+  const db = await setup(t);
+  await startPreview(db, 'a');
+  await Promise.all([1,2].map(() => unlock(db, 'a', 'preview', puzzle, 20)));
+  await cachePrice(db, puzzle.id, 40, 2);
+  await cachePrice(db, puzzle.id, 5, 1);
+  await cachePrice(db, puzzle.id, 0, 2);
+  db.reopen();
+  await initWallet(db);
+  const state = await readWallet(db, 'preview');
+  assert.equal(state.balance, 10);
+  assert.equal(state.history.length, 2);
+  assert.equal(priceFor(state, puzzle), 40);
+  assert.ok(owns(state, puzzle));
+  assert.equal((await readWallet(db, 'local')).balance, 0);
+  await assert.rejects(unlock(db,'a','local',puzzle,40), /unavailable/);
+});
+
+test('newer price invalidates a quote, prevents overdraft and allows a free unlock', async t => {
+  const db = await setup(t);
+  for (const bad of [-1, 1.5, NaN, Infinity, '5']) {
+    await assert.rejects(cachePrice(db,puzzle.id,bad,1));
+  }
+  await cachePrice(db,puzzle.id,35,1);
+  await unlock(db,'a','preview',puzzle,20);
+  const denied = await unlock(db,'a','preview',puzzle,35);
+  assert.equal(denied.balance,30);
+  assert.equal(owns(denied,puzzle),false);
+  await cachePrice(db,puzzle.id,0,2);
+  const free = await unlock(db,'a','preview',puzzle,0);
+  assert.ok(owns(free,puzzle));
+  assert.equal(free.balance,30);
+});
+
+test('inactive player cannot spend, deletion removes only their entries', async t => {
+  const db = await setup(t);
+  const both = selectProfile(await loadProfiles(db),'b');
+  await saveProfiles(db,both);
+  assert.equal((await readWallet(db,'preview')).balance,0);
+  await startPreview(db,'b');
+  await unlock(db,'a','preview',puzzle,20);
+  await unlock(db,'b','preview',puzzle,20);
+  await saveProfiles(db,removeProfile(both,'b'));
+  assert.equal((await readWallet(db,'preview')).balance,30);
+  assert.equal((await db.execute('SELECT * FROM diamond_entries')).rows.length,1);
+});
+
+test('aborted purchase leaves neither a debit nor an unlock', async t => {
+  const db = await setup(t);
+  await db.execute("CREATE TRIGGER fail BEFORE INSERT ON diamond_entries BEGIN SELECT RAISE(ABORT,'failure'); END");
+  await assert.rejects(unlock(db,'a','preview',puzzle,20),/failure/);
+  const state = await readWallet(db,'preview');
+  assert.equal(state.balance,30);
+  assert.equal(owns(state,puzzle),false);
+});

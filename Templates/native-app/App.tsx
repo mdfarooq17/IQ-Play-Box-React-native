@@ -4,13 +4,15 @@ import {
   Pressable, StyleSheet, Alert, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import {colors, spacing} from './src/theme';
-import {filterPreviewGames, gameCategories} from './src/catalog';
+import {filterPreviewGames, gameCategories, previewGames} from './src/catalog';
 import type {FilterCategory, GamePreview} from './src/catalog';
 import {addProfile, removeProfile, renameProfile, selectProfile} from './src/profiles';
 import type {PlayerProfiles} from './src/profiles';
 
 import {open} from '@op-engineering/op-sqlite';
 import {loadProfiles, saveProfiles} from './src/profileStore';
+
+import {emptyWallet, initWallet, owns, priceFor, readWallet, startPreview, unlock} from './src/wallet';
 
 let database: ReturnType<typeof open> | undefined;
 function getDatabase() {
@@ -32,6 +34,7 @@ export default function App(): React.JSX.Element {
   const [selectedGame, setSelectedGame] = useState<GamePreview | null>(null);
   const games = useMemo(() => filterPreviewGames(category, query), [category, query]);
 
+  const [wallet, setWallet] = useState(emptyWallet);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -42,7 +45,9 @@ export default function App(): React.JSX.Element {
     async function restore() {
       try {
         const state = await loadProfiles(getDatabase());
-        if (!cancelled) { setProfiles(state); }
+        await initWallet(getDatabase());
+        const savedWallet = await readWallet(getDatabase(), 'preview');
+        if (!cancelled) { setProfiles(state); setWallet(savedWallet); }
       } catch {
         if (!cancelled) { setLoadFailed(true); }
       } finally {
@@ -57,7 +62,7 @@ export default function App(): React.JSX.Element {
     return (
       <SafeAreaView style={styles.root}>
         <View style={styles.welcome}>
-          <Text style={styles.label}>{loading ? 'Loading players…' : 'Could not open saved players.'}</Text>
+          <Text style={styles.label}>{loading ? 'Loading players…' : 'Could not load local player data.'}</Text>
           {loadFailed && <PrimaryButton label="Try again" onPress={() => {
             setLoadFailed(false);
             setLoading(true);
@@ -73,13 +78,49 @@ export default function App(): React.JSX.Element {
     saving.current = true;
     try {
       await saveProfiles(getDatabase(), next);
-      setProfiles(next);
+      try {
+        const savedWallet = await readWallet(getDatabase(), 'preview');
+        setProfiles(next);
+        setWallet(savedWallet);
+      } catch {
+        setLoadFailed(true);
+        return;
+      }
       done?.();
     } catch {
       Alert.alert('Could not save player', 'Check available device storage and try again.');
     } finally {
       saving.current = false;
     }
+  }
+
+  async function updateTrial(owner: string, game?: GamePreview, quote = 0) {
+    if (saving.current) { return; }
+    saving.current = true;
+    try {
+      const db = getDatabase();
+      if (!game) { await startPreview(db, owner); }
+      const next = game ? await unlock(db, owner, 'preview', game, quote) : await readWallet(db, 'preview');
+      setWallet(next);
+      if (game && !owns(next, game)) {
+        Alert.alert('Unlock skipped', 'Check your player, price and test balance.');
+      }
+    } catch {
+      setLoadFailed(true);
+    } finally {
+      saving.current = false;
+    }
+  }
+
+  function confirmTrial(game: GamePreview) {
+    const owner = profiles.activeId;
+    if (!owner) { return; }
+    const quote = priceFor(wallet, game);
+    Alert.alert('Test unlock for ' + playerName,
+      game.title + ' costs ' + quote + ' test diamonds. This only tests the wallet. Gameplay is coming later.', [
+        {text: 'Cancel', style: 'cancel'},
+        {text: 'Test unlock', onPress: () => void updateTrial(owner, game, quote)},
+      ]);
   }
 
   function openGame(game: GamePreview) {
@@ -107,7 +148,7 @@ export default function App(): React.JSX.Element {
   function deleteCurrentProfile() {
     if (!profiles.activeId) {return;}
     const id = profiles.activeId;
-    Alert.alert('Remove player?', 'Remove ' + playerName + ' from this device? This cannot be undone.', [
+    Alert.alert('Remove player?', 'Remove ' + playerName + ' and their wallet history from this device? This cannot be undone.', [
       {text: 'Cancel', style: 'cancel'},
       {text: 'Remove', style: 'destructive', onPress: () => void persist(removeProfile(profiles, id), () => {setDraftName(''); setProfileError('');})},
     ]);
@@ -140,7 +181,7 @@ export default function App(): React.JSX.Element {
       <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
         <View><Text style={styles.headerTitle}>IQ Play Box</Text><Text style={styles.headerSubtitle}>Hi, {playerName}!</Text></View>
-        <View style={styles.diamondPill}><Text style={styles.diamondText}>💎 0</Text></View>
+        <View style={styles.diamondPill}><Text style={styles.diamondText}>💎 {wallet.balance} test</Text></View>
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {selectedGame ? (
@@ -150,8 +191,19 @@ export default function App(): React.JSX.Element {
             <View style={styles.panel}>
               <Text style={styles.cardTitle}>Game details</Text>
               <Text style={styles.body}>Category: {selectedGame.category}</Text>
-              <Text style={styles.body}>Planned unlock price: 💎 {selectedGame.diamondPrice}</Text>
-              <Text style={styles.small}>Coming soon — gameplay and diamond purchases are not yet implemented.</Text>
+              <Text style={styles.small}>Wallet preview only. Gameplay is coming later.</Text>
+              {owns(wallet, selectedGame) ? (
+                <Text style={styles.label}>Test unlock saved</Text>
+              ) : (
+                <>
+                  <Text style={styles.body}>Price · 💎 {priceFor(wallet, selectedGame)} test diamonds</Text>
+                  {wallet.balance >= priceFor(wallet, selectedGame) ? (
+                    <PrimaryButton label="Try unlocking" onPress={() => confirmTrial(selectedGame)} />
+                  ) : (
+                    <Text style={styles.small}>{wallet.history.some(entry => entry.game === null) ? 'Not enough test diamonds.' : 'Open Diamonds to start your wallet preview.'}</Text>
+                  )}
+                </>
+              )}
               <PrimaryButton label="Back to catalog" onPress={() => setSelectedGame(null)} />
             </View>
           </>
@@ -170,7 +222,7 @@ export default function App(): React.JSX.Element {
             <View style={styles.sectionRow}><Text style={styles.section}>Games</Text><Text style={styles.counter}>{games.length} found</Text></View>
             {games.map(game => <Pressable key={game.id} onPress={() => openGame(game)} style={styles.gameCard} accessibilityRole="button" accessibilityLabel={'View ' + game.title}>
               <View style={styles.gameArt}><Text style={styles.gameEmoji}>{game.emoji}</Text></View>
-              <View style={styles.gameCopy}><Text style={styles.cardTitle}>{game.title}</Text><Text style={styles.cardSubtitle}>{game.category}</Text><Text style={styles.gameStatus}>Coming soon</Text></View>
+              <View style={styles.gameCopy}><Text style={styles.cardTitle}>{game.title}</Text><Text style={styles.cardSubtitle}>{game.category}</Text><Text style={styles.gameStatus}>{owns(wallet, game) ? 'Test unlocked' : '💎 ' + priceFor(wallet, game) + ' test'} · Coming soon</Text></View>
               <Text style={styles.chevron}>›</Text>
             </Pressable>)}
             {games.length === 0 && <Text style={styles.body}>No games match your search.</Text>}
@@ -178,7 +230,25 @@ export default function App(): React.JSX.Element {
         ) : tab === 'Activities' ? (
           <Placeholder title="Activities" emoji="🧠" detail="Educational quizzes will appear here. Some will load from Firebase, but bundled activities will work offline." />
         ) : tab === 'Diamonds' ? (
-          <Placeholder title="Diamonds" emoji="💎" detail="The permanent diamond wallet, registration bonus and unlocking history will be implemented in Phase 3." />
+          <View style={styles.panel}>
+            <Text style={styles.label}>{playerName} · Wallet preview</Text>
+            <Text style={styles.section}>💎 {wallet.balance} test diamonds</Text>
+            <Text style={styles.body}>Test unlocks stay on this device. They won’t carry over to playable games or affect your email reward.</Text>
+            {!wallet.history.some(entry => entry.game === null) && <PrimaryButton label="Get 30 test diamonds" onPress={() => {
+              if (profiles.activeId) { void updateTrial(profiles.activeId); }
+            }} />}
+            <Text style={styles.section}>History</Text>
+            {!wallet.history.length && <Text style={styles.small}>No transactions yet.</Text>}
+            {wallet.history.map(entry => (
+              <View key={entry.game ?? 'trial'} style={styles.profileOption}>
+                <View style={styles.gameCopy}>
+                  <Text style={styles.cardTitle}>{entry.game ? previewGames.find(g => g.id === entry.game)?.title ?? entry.game : 'Trial credit'}</Text>
+                  <Text style={styles.small}>{new Date(entry.time).toLocaleString()}</Text>
+                </View>
+                <Text style={styles.label}>{entry.delta > 0 ? '+' : ''}{entry.delta} 💎</Text>
+              </View>
+            ))}
+          </View>
         ) : (
           <View style={styles.panel}>
             <Text style={styles.section}>Player profile</Text>

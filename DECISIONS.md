@@ -31,3 +31,7 @@ Version 1.0 | Each entry is Confirmed / Proposed / Open. Update alongside behavi
 Date | ID | Old decision | New decision | Reason | Impacted docs/tests | Owner/approval
 
 Do not silently treat proposals as confirmed.
+
+## Offline wallet trial
+
+Use separate trial balances for each guest profile. Each may opt into 30 test diamonds once. This is disposable preview data. The account wallet policy in D-012 remains open. No trial credit or unlock will transfer to a real account. The verified email bonus remains reserved for the later authentication flow.

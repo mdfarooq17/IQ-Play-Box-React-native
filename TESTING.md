@@ -53,3 +53,7 @@ PR checks: install locked dependencies, format/lint/typecheck, SDK/domain tests,
 
 ## Release gate
 No P0 blocker, no privileged security bypass, no data-loss bug, no known accidental live-ad usage in development, verified package identity/signing, privacy & age policy reviewed.
+
+## Wallet preview
+
+In airplane mode, open Diamonds and claim 30 test diamonds. Open Super Drive and cancel the unlock. Confirm the balance stays at 30. Repeat and confirm the 25-diamond test unlock. Expect 5 remaining and two history entries. Check that Puppy Rescue at 10 is blocked. Reopen offline and verify Super Drive still shows the test unlock. Switch profiles and check that a new player has zero and an empty history. No preview card launches gameplay.
