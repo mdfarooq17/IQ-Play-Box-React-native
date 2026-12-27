@@ -21,7 +21,7 @@ Write-Host "Creating official React Native 0.89 Android/iOS workspace..." -Foreg
 if ($LASTEXITCODE -ne 0) { throw "React Native initialization failed. Check the error above. Do not continue." }
 Push-Location $app
 try {
-  & npm install --save-exact "@op-engineering/op-sqlite@19.0.8" "react-native-webview@14.0.1" "react-native-svg@15.15.1"
+  & npm install --save-exact "@op-engineering/op-sqlite@19.0.8" "react-native-webview@14.0.1"
   if ($LASTEXITCODE -ne 0) { throw "Native dependencies installation failed." }
   & npm install --save-dev --save-exact "sharp@0.34.5"
   if ($LASTEXITCODE -ne 0) { throw "Image tool installation failed." }

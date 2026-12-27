@@ -1,41 +1,17 @@
 import React from 'react';
 import {Image,Pressable,ScrollView,StyleSheet as S,Text,TextInput,useWindowDimensions,View} from 'react-native';
-import Svg,{Path,Circle,Rect,Defs,LinearGradient,Stop} from 'react-native-svg';
+import {icons} from './symbols';
 import {filterPreviewGames,gameCategories,previewGames} from './catalog';
 import type {GamePreview, FilterCategory} from './catalog';
 import {priceFor,owns} from './wallet';
 import type {Wallet} from './wallet';
 
-const icons:Record<string, React.ReactNode> = {
-  profile: <><Circle cx="12" cy="8" r="4" /><Path d="M4 21a8 8 0 0 1 16 0" /></>,
-  search: <><Circle cx="10.8" cy="10.8" r="6.8" /><Path d="m16 16 5 5" /></>,
-  heart: <Path d="M20.8 8.8c0 5.2-8.8 10.1-8.8 10.1S3.2 14 3.2 8.8a4.5 4.5 0 0 1 8.8-1.3 4.5 4.5 0 0 1 8.8 1.3Z" />,
-  game: <><Path d="M6 8h12a4 4 0 0 1 3.8 5l-1.2 4a2 2 0 0 1-3.3 1l-2.1-2H8.8l-2.1 2a2 2 0 0 1-3.3-1l-1.2-4A4 4 0 0 1 6 8Z" /><Path d="M7 11v4m-2-2h4m7-1h.01M18 14h.01" /></>,
-  puzzle: <><Path d="M9 3H5a2 2 0 0 0-2 2v4h3a2 2 0 1 1 0 4H3v4a2 2 0 0 0 2 2h4v-3a2 2 0 1 1 4 0v3h4a2 2 0 0 0 2-2v-4h-3a2 2 0 1 1 0-4h3V5a2 2 0 0 0-2-2h-4v3a2 2 0 1 1-4 0z" /></>,
-  brain: <><Path d="M12 4a3 3 0 0 0-5.8 1.1A3.5 3.5 0 0 0 5 11.6a3.3 3.3 0 0 0 2.8 5.5A3 3 0 0 0 12 19z" /><Path d="M12 4a3 3 0 0 1 5.8 1.1 3.5 3.5 0 0 1 1.2 6.5 3.3 3.3 0 0 1-2.8 5.5A3 3 0 0 1 12 19M8 9h4m-4 5h4m4-5h-4m4 5h-4" /></>,
-  word: <><Path d="M4 5h16M4 12h16M4 19h16" /><Path d="M8 3v4m8-4v4M8 10v4m8-4v4M8 17v4m8-4v4" /></>,
-  strategy: <><Path d="M4 4h6v6H4zM14 4h6v6h-6zM9 14h6v6H9z" /><Path d="M10 7h4m-7 3v4h5m5-4v4h-2" /></>,
-  racing: <><Path d="M7 3h10l3 18H4z" /><Path d="M9 6h6M8 11h2m4 0h2M7 17h2m6 0h2" /></>,
-  arcade: <><Circle cx="7" cy="12" r="3" /><Circle cx="17" cy="8" r="2" /><Circle cx="17" cy="16" r="2" /><Path d="M10 12h3" /></>,
-  adventure: <><Path d="m12 3 8 4v6c0 4.5-3.4 7.4-8 8-4.6-.6-8-3.5-8-8V7z" /><Path d="m9 12 2 2 4-4" /></>,
-  arrow: <><Path d="M5 12h14m-6-6 6 6-6 6" /></>,
-  close: <><Path d="m18 6-12 12M6 6l12 12" /></>,
-  play: <Path d="m8 5 11 7-11 7z" />,
-  lock: <><Rect x="4" y="10" width="16" height="11" rx="2" /><Path d="M8 10V7a4 4 0 0 1 8 0v3" /></>,
-};
 function Icon({name,size=20,color='#7850d2',filled=false}:{name:string;size?:number;color?:string;filled?:boolean}) {
-  return <Svg width={size} height={size} viewBox="0 0 24 24" stroke={color} strokeWidth={1.85}
-    strokeLinecap="round" strokeLinejoin="round" fill={filled?color:'none'}>{icons[name.toLowerCase()]}</Svg>;
+  return <Image source={icons[filled?'liked':name.toLowerCase()]} style={{width:size,height:size,tintColor:color}}/>;
 }
 function Wash({warm=false}:{warm?:boolean}) {
-  const colors = warm?['#ff6300','#fa006f','#bd35db']:['#5222f5','#8032fb','#ba48f5'];
-  return <View pointerEvents="none" style={S.absoluteFill}><Svg width="100%" height="100%">
-    <Defs><LinearGradient id="wash" x1="0%" x2="100%" y1="0%" y2="70%">
-      {colors.map((c,i)=><Stop key={c} offset={i*0.5} stopColor={c}/>)}
-    </LinearGradient></Defs>
-    <Rect width="100%" height="100%" fill="url(#wash)"/>
-    {warm && <Circle cx="74%" cy="38%" r="105" fill="none" stroke="#ffffff20" strokeWidth={20}/>}
-  </Svg></View>;
+  return <Image source={warm?require('./art/banner.png'):require('./art/header.png')}
+    resizeMode="stretch" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%'}}/>;
 }
 export const logo = require('./art/iq-play-box-mark.png');
 const diamond = require('./art/diamond.png');
