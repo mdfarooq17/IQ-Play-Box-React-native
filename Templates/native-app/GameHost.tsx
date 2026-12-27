@@ -14,7 +14,7 @@ export function GameHost({owner,db,onExit}:Props) {
   const [paused,setPaused] = useState(AppState.currentState === 'background');
   const [failed,setFailed] = useState(false);
   const [closing,setClosing] = useState(false);
-  const web = useRef<WebView>(null);
+  const web = useRef<WebView<unknown>>(null);
   const session = useMemo(() => ({
     sessionId: Date.now().toString(36) + Math.random().toString(36).slice(2),
     gameId: bundle.manifest.id, protocol: bundle.manifest.protocol, count:bundle.count,
@@ -77,7 +77,7 @@ export function GameHost({owner,db,onExit}:Props) {
           </Pressable>
         </View>
         <View style={styles.root}>
-          {source && !failed && <WebView ref={web} source={source} style={styles.root}
+          {source && !failed && <WebView<unknown> ref={web} source={source} style={styles.root}
             originWhitelist={['*']} onShouldStartLoadWithRequest={request => request.url === 'about:blank'}
             allowFileAccess={false} domStorageEnabled={false} javaScriptCanOpenWindowsAutomatically={false}
             onMessage={event => message(event.nativeEvent.data)}
@@ -98,5 +98,5 @@ const styles = StyleSheet.create({
   bar:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
   button:{padding:16},
   text:{color:'white',fontSize:17,fontWeight:'700',textAlign:'center'},
-  cover:{...StyleSheet.absoluteFillObject,backgroundColor:'#151332',alignItems:'center',justifyContent:'center'},
+  cover:{...StyleSheet.absoluteFill,backgroundColor:'#151332',alignItems:'center',justifyContent:'center'},
 });
