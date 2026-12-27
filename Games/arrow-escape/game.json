@@ -1,0 +1,10 @@
+{
+  "id": "arrow-escape",
+  "name": "Arrow Escape",
+  "category": "brain",
+  "subtitle": "Solve arrow challenges",
+  "order": 9,
+  "status": "preview",
+  "defaultPrice": 15,
+  "cover": "assets/cover.webp"
+}

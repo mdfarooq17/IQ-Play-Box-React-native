@@ -1,0 +1,10 @@
+{
+  "id": "puppy-rescue",
+  "name": "Puppy Rescue",
+  "category": "adventure",
+  "subtitle": "Protect the puppy",
+  "order": 6,
+  "status": "preview",
+  "defaultPrice": 10,
+  "cover": "assets/cover.webp"
+}

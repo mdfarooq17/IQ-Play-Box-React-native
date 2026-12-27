@@ -10,6 +10,8 @@ on:
       - 'Templates/native-app/**'
       - 'SDK/**'
       - 'Games/**'
+      - 'Assets/**'
+      - 'Scripts/catalog.mjs'
       - 'Scripts/bundle-game.mjs'
       - 'Scripts/check-game.py'
 

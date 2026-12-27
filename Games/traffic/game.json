@@ -1,0 +1,10 @@
+{
+  "id": "traffic",
+  "name": "Traffic Tangle",
+  "category": "strategy",
+  "subtitle": "Clear the traffic jam",
+  "order": 11,
+  "status": "preview",
+  "defaultPrice": 15,
+  "cover": "assets/cover.webp"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "tictactoe",
+  "name": "Tic-Tac-Toe",
+  "category": "strategy",
+  "subtitle": "Line up three symbols",
+  "order": 1,
+  "status": "preview",
+  "defaultPrice": 10,
+  "cover": "assets/cover.webp"
+}

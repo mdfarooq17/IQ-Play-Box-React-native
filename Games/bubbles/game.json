@@ -1,0 +1,10 @@
+{
+  "id": "bubbles",
+  "name": "Bubble Shooter",
+  "category": "arcade",
+  "subtitle": "Match colorful bubbles",
+  "order": 12,
+  "status": "preview",
+  "defaultPrice": 10,
+  "cover": "assets/cover.webp"
+}

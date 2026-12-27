@@ -61,3 +61,7 @@ In airplane mode, open Diamonds and claim 30 test diamonds. Open Super Drive and
 ## Glow Grid device check
 
 Open Games in airplane mode and select Glow Grid. Tap the center to solve level one. Advance and tap one corner. Pause, resume, background and return. Confirm it stays paused until Resume. Exit, force stop and reopen. Verify the board, score and moves. Check another player starts on level one. Test Android Back and rotation. Chrome simulates the bridge and cannot verify native device behavior.
+
+## Catalog
+
+Check the home screen on a narrow phone. Verify 14 entries, profile-specific favorites after restart, search, category filtering, Rewards, and return from Glow Grid. Only Glow Grid launches. All other entries are previews and use sample test prices.

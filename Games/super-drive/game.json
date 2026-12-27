@@ -1,0 +1,10 @@
+{
+  "id": "super-drive",
+  "name": "Super Drive",
+  "category": "racing",
+  "subtitle": "Driving and challenges",
+  "order": 13,
+  "status": "preview",
+  "defaultPrice": 25,
+  "cover": "assets/cover.svg"
+}

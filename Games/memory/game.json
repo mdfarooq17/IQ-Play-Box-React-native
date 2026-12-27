@@ -1,0 +1,10 @@
+{
+  "id": "memory",
+  "name": "Memory Match",
+  "category": "brain",
+  "subtitle": "Find the matching pairs",
+  "order": 0,
+  "status": "preview",
+  "defaultPrice": 10,
+  "cover": "assets/cover.webp"
+}

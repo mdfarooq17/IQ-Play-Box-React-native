@@ -1,0 +1,10 @@
+{
+  "id": "jigsaw",
+  "name": "Jigsaw Puzzle",
+  "category": "puzzle",
+  "subtitle": "Rebuild the picture",
+  "order": 5,
+  "status": "preview",
+  "defaultPrice": 15,
+  "cover": "assets/cover.webp"
+}

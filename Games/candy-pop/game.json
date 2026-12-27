@@ -1,0 +1,10 @@
+{
+  "id": "candy-pop",
+  "name": "Candy Pop",
+  "category": "puzzle",
+  "subtitle": "Match colorful candy",
+  "order": 7,
+  "status": "preview",
+  "defaultPrice": 20,
+  "cover": "assets/cover.svg"
+}

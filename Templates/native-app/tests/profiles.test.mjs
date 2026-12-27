@@ -216,3 +216,20 @@ test('game saves survive reopen and remain isolated across profiles and deletion
   await saveProfiles(db,removeProfile(both,'a'));
   assert.equal((await db.execute('SELECT * FROM game_progress')).rows.length,0);
 });
+
+import {favorites,markFavorite} from '../favorites.ts';
+test('favorites persist per player, can be removed and clear on deletion',async t=>{
+  const db=await setup(t);
+  assert.deepEqual(await favorites(db),[]);
+  await markFavorite(db,'a','memory',true);
+  await markFavorite(db,'a','memory',true);
+  db.reopen();
+  assert.deepEqual(await favorites(db),['memory']);
+  const both=selectProfile(await loadProfiles(db),'b');
+  await saveProfiles(db,both);
+  assert.deepEqual(await favorites(db),[]);
+  await markFavorite(db,'b','maze',true);
+  assert.deepEqual(await markFavorite(db,'b','maze',false),[]);
+  await saveProfiles(db,removeProfile(both,'a'));
+  assert.equal((await db.execute('SELECT * FROM favorites')).rows.length,0);
+});

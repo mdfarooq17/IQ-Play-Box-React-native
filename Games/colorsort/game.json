@@ -1,0 +1,10 @@
+{
+  "id": "colorsort",
+  "name": "Color Sorting",
+  "category": "puzzle",
+  "subtitle": "Sort the liquids by color",
+  "order": 4,
+  "status": "preview",
+  "defaultPrice": 10,
+  "cover": "assets/cover.webp"
+}

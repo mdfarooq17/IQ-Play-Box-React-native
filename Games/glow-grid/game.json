@@ -1,1 +1,14 @@
-{"id":"glow-grid","name":"Glow Grid","version":"1.0.0","engine":"html5","category":"puzzle","orientation":"any","protocol":"iqplaybox-game/1"}
+{
+  "id": "glow-grid",
+  "name": "Glow Grid",
+  "version": "1.0.0",
+  "engine": "html5",
+  "category": "puzzle",
+  "orientation": "any",
+  "protocol": "iqplaybox-game/1",
+  "subtitle": "Light every tile in 12 offline puzzles",
+  "order": 8,
+  "status": "playable",
+  "defaultPrice": 0,
+  "cover": "assets/cover.svg"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "maze",
+  "name": "Maze Escape",
+  "category": "adventure",
+  "subtitle": "Find a path through the maze",
+  "order": 2,
+  "status": "preview",
+  "defaultPrice": 15,
+  "cover": "assets/cover.webp"
+}

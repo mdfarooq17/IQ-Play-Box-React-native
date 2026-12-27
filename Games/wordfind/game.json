@@ -1,0 +1,10 @@
+{
+  "id": "wordfind",
+  "name": "Word Search",
+  "category": "word",
+  "subtitle": "Find hidden words",
+  "order": 10,
+  "status": "preview",
+  "defaultPrice": 10,
+  "cover": "assets/cover.webp"
+}

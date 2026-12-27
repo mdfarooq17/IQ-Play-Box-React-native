@@ -1,10 +1,13 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
-  SafeAreaView, StatusBar, ScrollView, View, Text, TextInput,
+  Image, StatusBar, ScrollView, View, Text, TextInput,
   Pressable, StyleSheet, Alert, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import {colors, spacing} from './src/theme';
-import {filterPreviewGames, gameCategories, previewGames} from './src/catalog';
+import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
+import {Header,Dock,Home,logo} from './src/Home';
+import {favorites,markFavorite} from './src/favorites';
+import {previewGames} from './src/catalog';
 import type {FilterCategory, GamePreview} from './src/catalog';
 import {addProfile, removeProfile, renameProfile, selectProfile} from './src/profiles';
 import type {PlayerProfiles} from './src/profiles';
@@ -23,6 +26,9 @@ function getDatabase() {
 type Tab = 'Games' | 'Activities' | 'Diamonds' | 'Profile';
 
 export default function App(): React.JSX.Element {
+  return <SafeAreaProvider><PlayerApp /></SafeAreaProvider>;
+}
+function PlayerApp() {
   const [profiles, setProfiles] = useState<PlayerProfiles>({players: [], activeId: null});
   const [draftName, setDraftName] = useState('');
   const [profileFormMode, setProfileFormMode] = useState<'create' | 'edit' | null>(null);
@@ -34,7 +40,26 @@ export default function App(): React.JSX.Element {
   const [query, setQuery] = useState('');
   const [playing,setPlaying] = useState(false);
   const [selectedGame, setSelectedGame] = useState<GamePreview | null>(null);
-  const games = useMemo(() => filterPreviewGames(category, query), [category, query]);
+  const [saved,setSaved] = useState<string[]>([]);
+  const [searching,setSearching] = useState(false);
+  function go(next:Tab) {
+    setTab(next);
+    setSelectedGame(null);
+    setSearching(false);
+    setCategory('All');
+    setQuery('');
+  }
+  async function toggle(id:string) {
+    if (!profiles.activeId || saving.current) {return;}
+    saving.current=true;
+    try {
+      setSaved(await markFavorite(getDatabase(),profiles.activeId,id,!saved.includes(id)));
+    } catch {
+      Alert.alert('Could not update favorites','Please try again.');
+    } finally {
+      saving.current=false;
+    }
+  }
 
   const [wallet, setWallet] = useState(emptyWallet);
   const [loading, setLoading] = useState(true);
@@ -49,7 +74,8 @@ export default function App(): React.JSX.Element {
         const state = await loadProfiles(getDatabase());
         await initWallet(getDatabase());
         const savedWallet = await readWallet(getDatabase(), 'preview');
-        if (!cancelled) { setProfiles(state); setWallet(savedWallet); }
+        const list=await favorites(getDatabase());
+        if (!cancelled) { setSaved(list); setProfiles(state); setWallet(savedWallet); }
       } catch {
         if (!cancelled) { setLoadFailed(true); }
       } finally {
@@ -82,6 +108,7 @@ export default function App(): React.JSX.Element {
       await saveProfiles(getDatabase(), next);
       try {
         const savedWallet = await readWallet(getDatabase(), 'preview');
+        setSaved(await favorites(getDatabase()));
         setProfiles(next);
         setWallet(savedWallet);
       } catch {
@@ -165,7 +192,7 @@ export default function App(): React.JSX.Element {
       <SafeAreaView style={styles.root}>
         <StatusBar barStyle="dark-content" />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.welcome}>
-          <View style={styles.logo}><Text style={styles.logoText}>IQ</Text></View>
+          <Image source={logo} style={{width:104,height:104,marginBottom:16}} resizeMode="contain"/>
           <Text style={styles.welcomeTitle}>IQ Play Box</Text>
           <Text style={styles.welcomeSubtitle}>Your world of games and learning</Text>
           <View style={styles.form}>
@@ -185,15 +212,12 @@ export default function App(): React.JSX.Element {
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar barStyle="dark-content" />
-      <View style={styles.header}>
-        <View><Text style={styles.headerTitle}>IQ Play Box</Text><Text style={styles.headerSubtitle}>Hi, {playerName}!</Text></View>
-        <View style={styles.diamondPill}><Text style={styles.diamondText}>💎 {wallet.balance} test</Text></View>
-      </View>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Header go={go} balance={wallet.balance} search={()=>{go('Games');setSearching(!searching);}}/>
+      <ScrollView key={selectedGame?.id ?? (searching?'search':tab)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {selectedGame ? (
           <>
             <Pressable accessibilityRole="button" onPress={() => setSelectedGame(null)}><Text style={styles.back}>‹ Back to games</Text></Pressable>
-            <View style={styles.hero}><Text style={styles.heroEmoji}>{selectedGame.emoji}</Text><Text style={styles.heroTitle}>{selectedGame.title}</Text><Text style={styles.heroSubtitle}>{selectedGame.subtitle}</Text></View>
+            <View style={styles.hero}><Image source={selectedGame.cover} style={{width:'100%',aspectRatio:1.42,borderRadius:16}}/><Text style={styles.heroTitle}>{selectedGame.title}</Text><Text style={styles.heroSubtitle}>{selectedGame.subtitle}</Text></View>
             <View style={styles.panel}>
               <Text style={styles.cardTitle}>Game details</Text>
               <Text style={styles.body}>Category: {selectedGame.category}</Text>
@@ -220,25 +244,9 @@ export default function App(): React.JSX.Element {
             </View>
           </>
         ) : tab === 'Games' ? (
-          <>
-            <View style={styles.hero}><Text style={styles.heroBadge}>PLAY • LEARN • EXPLORE</Text><Text style={styles.heroTitle}>Find your next favorite game</Text><Text style={styles.heroSubtitle}>Offline-first entertainment for everyone.</Text></View>
-            <TextInput style={styles.search} value={query} onChangeText={setQuery} placeholder="Search games..."
-              placeholderTextColor="#938BA6" accessibilityLabel="Search games" />
-            <Text style={styles.section}>Categories</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categories}>
-              {gameCategories.map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{selected: category === item}}
-                onPress={() => setCategory(item)} style={[styles.chip, category === item && styles.selectedChip]}>
-                <Text style={[styles.chipText, category === item && styles.selectedChipText]}>{item}</Text>
-              </Pressable>)}
-            </ScrollView>
-            <View style={styles.sectionRow}><Text style={styles.section}>Games</Text><Text style={styles.counter}>{games.length} found</Text></View>
-            {games.map(game => <Pressable key={game.id} onPress={() => openGame(game)} style={styles.gameCard} accessibilityRole="button" accessibilityLabel={'View ' + game.title}>
-              <View style={styles.gameArt}><Text style={styles.gameEmoji}>{game.emoji}</Text></View>
-              <View style={styles.gameCopy}><Text style={styles.cardTitle}>{game.title}</Text><Text style={styles.cardSubtitle}>{game.category}</Text><Text style={styles.gameStatus}>{game.available ? 'Play free · Offline' : (owns(wallet, game) ? 'Test unlocked' : '💎 ' + priceFor(wallet, game) + ' test') + ' · Coming soon'}</Text></View>
-              <Text style={styles.chevron}>›</Text>
-            </Pressable>)}
-            {games.length === 0 && <Text style={styles.body}>No games match your search.</Text>}
-          </>
+          <Home wallet={wallet} saved={saved} toggle={toggle} open={openGame}
+            searching={searching} close={()=>go('Games')} query={query} setQuery={setQuery}
+            category={category} select={setCategory} go={go}/>
         ) : tab === 'Activities' ? (
           <Placeholder title="Activities" emoji="🧠" detail="Educational quizzes will appear here. Some will load from Firebase, but bundled activities will work offline." />
         ) : tab === 'Diamonds' ? (
@@ -280,14 +288,7 @@ export default function App(): React.JSX.Element {
           </View>
         )}
       </ScrollView>
-      <View style={styles.tabs}>
-        {(['Games', 'Activities', 'Diamonds', 'Profile'] as Tab[]).map((item) => (
-          <Pressable key={item} accessibilityRole="tab" accessibilityState={{selected: tab === item}}
-            onPress={() => {setTab(item); setSelectedGame(null);}} style={[styles.tab, tab === item && styles.tabActive]}>
-            <Text style={[styles.tabText, tab === item && styles.tabTextActive]}>{item}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Dock tab={tab} go={go}/>
     </SafeAreaView>
   );
 }
@@ -298,7 +299,7 @@ function Placeholder({title, emoji, detail}: {title: string; emoji: string; deta
   return <View style={styles.panel}><Text style={styles.heroEmoji}>{emoji}</Text><Text style={styles.section}>{title}</Text><Text style={styles.body}>{detail}</Text></View>;
 }
 const styles = StyleSheet.create({
-  root: {flex: 1, backgroundColor: colors.background},
+  root: {flex: 1, backgroundColor: '#f2efff'},
   welcome: {flex: 1, justifyContent: 'center', padding: spacing.xl, alignItems: 'center'},
   logo: {width: 96, height: 96, borderRadius: 30, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.lg},
   logoText: {fontSize: 39, fontWeight: '900', color: '#FFFFFF'},
@@ -313,7 +314,7 @@ const styles = StyleSheet.create({
   headerSubtitle: {fontSize: 13, color: '#E7DDFB', marginTop: 4},
   diamondPill: {backgroundColor: colors.darkSurface, borderRadius: 25, paddingHorizontal: 14, paddingVertical: 10},
   diamondText: {fontSize: 16, fontWeight: '800', color: '#FFFFFF'},
-  content: {padding: spacing.lg, paddingBottom: spacing.xxl},
+  content: {padding: 16, paddingBottom: 22},
   hero: {backgroundColor: colors.primaryDark, borderRadius: 20, padding: spacing.xl, marginBottom: spacing.xl, alignItems: 'flex-start'},
   heroBadge: {fontSize: 11, fontWeight: '800', color: '#F7D88B', marginBottom: 10},
   heroEmoji: {fontSize: 44, marginBottom: 12},

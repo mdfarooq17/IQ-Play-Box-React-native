@@ -1,6 +1,6 @@
 # IQ Play Box — React Native
 
-**Prototype** · The React Native template includes on-device SQLite player profiles, game search, preview cards and a test diamond wallet per player. Glow Grid is a free offline game with 12 levels and per-player saves. The other four games, Firebase and ads remain pending.
+**Prototype** · The React Native template includes on-device SQLite player profiles, game search, preview cards and a test diamond wallet per player. Glow Grid is a free offline game with 12 levels and per-player saves. The other 13 cards are previews. Favorites persist per player. Firebase and ads remain pending. Each Games subfolder owns its game.json and cover. Scripts/catalog.mjs packages artwork for the native build.
 
 IQ Play Box is an **offline-first multi-game mobile application** built with React Native. Bundled HTML5, JavaScript, TypeScript, Phaser.js and Three.js games communicate with the native app through a shared Game SDK. The optional Firebase backend supports authentication, analytics, admin configuration, notifications, online activities and issue reports. AdMob is centralized at the native application layer.
 

@@ -1,0 +1,10 @@
+{
+  "id": "spotdiff",
+  "name": "Spot the Difference",
+  "category": "brain",
+  "subtitle": "Compare two scenes",
+  "order": 3,
+  "status": "preview",
+  "defaultPrice": 15,
+  "cover": "assets/cover.webp"
+}
