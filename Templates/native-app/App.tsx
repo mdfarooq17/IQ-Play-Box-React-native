@@ -14,10 +14,10 @@ type Tab = 'Games' | 'Activities' | 'Diamonds' | 'Profile';
 export default function App(): React.JSX.Element {
   const [profiles, setProfiles] = useState<PlayerProfiles>({players: [], activeId: null});
   const [draftName, setDraftName] = useState('');
-  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileFormMode, setProfileFormMode] = useState<'create' | 'edit' | null>(null);
   const [profileError, setProfileError] = useState('');
   const playerName = profiles.players.find(player => player.id === profiles.activeId)?.nickname ?? 'Guest Player';
-  const profileCreated = profiles.activeId !== null && !editingProfile;
+  const profileCreated = profiles.activeId !== null && profileFormMode === null;
   const [tab, setTab] = useState<Tab>('Games');
   const [category, setCategory] = useState<FilterCategory>('All');
   const [query, setQuery] = useState('');
@@ -30,14 +30,14 @@ export default function App(): React.JSX.Element {
   function begin() {
     try {
       const cleaned = draftName.trim();
-      if (editingProfile && profiles.activeId) {
+      if (profileFormMode === 'edit' && profiles.activeId) {
         setProfiles(previous => renameProfile(previous, previous.activeId!, cleaned));
       } else {
         const id = 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
         setProfiles(previous => addProfile(previous, {id, nickname: cleaned}));
       }
       setProfileError('');
-      setEditingProfile(false);
+      setProfileFormMode(null);
       setTab('Games');
     } catch (error) {
       setProfileError(error instanceof Error ? error.message : 'Unable to update player');
@@ -61,13 +61,12 @@ export default function App(): React.JSX.Element {
           <Text style={styles.welcomeTitle}>IQ Play Box</Text>
           <Text style={styles.welcomeSubtitle}>Your world of games and learning</Text>
           <View style={styles.form}>
-            <Text style={styles.label}>{editingProfile ? 'Edit your player' : 'Create your player'}</Text>
+            <Text style={styles.label}>{profileFormMode === 'edit' ? 'Edit your player' : 'Create your player'}</Text>
             <TextInput style={styles.field} placeholder="Player nickname" placeholderTextColor="#938BA6" maxLength={18}
               value={draftName} onChangeText={setDraftName} accessibilityLabel="Player nickname" />
             {profileError ? <Text style={styles.error}>{profileError}</Text> : null}
-            <PrimaryButton label={editingProfile ? 'Save player' : 'Start Exploring'} onPress={begin} />
-            {editingProfile && <PrimaryButton label="Cancel" onPress={() => {setEditingProfile(false); setProfileError('');}} />}
-            {!editingProfile && profiles.players.length > 0 && <PrimaryButton label="Choose existing player" onPress={() => setEditingProfile(false)} />}
+            <PrimaryButton label={profileFormMode === 'edit' ? 'Save player' : 'Start Exploring'} onPress={begin} />
+            {profileFormMode !== null && <PrimaryButton label="Cancel" onPress={() => {setProfileFormMode(null); setProfileError('');}} />}
             <Text style={styles.small}>Profiles are temporary until SQLite is integrated. They reset when the app restarts.</Text>
           </View>
         </KeyboardAvoidingView>
@@ -132,8 +131,8 @@ export default function App(): React.JSX.Element {
               <Text style={styles.cardTitle}>{player.nickname}</Text>
               <Text style={styles.cardSubtitle}>{player.id === profiles.activeId ? 'Current player' : 'Switch player'}</Text>
             </Pressable>)}
-            <PrimaryButton label="Add player" onPress={() => {setDraftName(''); setProfileError(''); setEditingProfile(true);}} />
-            <PrimaryButton label="Change nickname" onPress={() => {setDraftName(playerName); setProfileError(''); setEditingProfile(true);}} />
+            <PrimaryButton label="Add player" onPress={() => {setDraftName(''); setProfileError(''); setProfileFormMode('create');}} />
+            <PrimaryButton label="Change nickname" onPress={() => {setDraftName(playerName); setProfileError(''); setProfileFormMode('edit');}} />
             <PrimaryButton label="Remove current player" onPress={deleteCurrentProfile} />
           </View>
         )}
