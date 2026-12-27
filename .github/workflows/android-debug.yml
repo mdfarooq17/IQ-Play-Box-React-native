@@ -25,10 +25,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Android SDK components
-        run: |
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0" "ndk;28.2.13676358"
       - name: Generate official React Native project
         shell: pwsh
         run: ./Scripts/bootstrap-react-native.ps1
@@ -42,7 +38,8 @@ jobs:
       - name: Verify signature, app ID and embedded JavaScript
         working-directory: IQ-Play-Box-App/android/app/build/outputs/apk/release
         run: |
-          build_tools="$ANDROID_HOME/build-tools/37.0.0"
+          build_tools="$(find "$ANDROID_HOME/build-tools" -name apksigner -printf '%h\n' | sort -V | tail -1)"
+          test -n "$build_tools"
           "$build_tools/apksigner" verify app-release.apk
           "$build_tools/aapt2" dump badging app-release.apk > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='com.skyfartechdigital.iqplaybox'" "$RUNNER_TEMP/badging.txt"
