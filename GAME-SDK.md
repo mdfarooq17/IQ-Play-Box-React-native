@@ -67,3 +67,16 @@ Actual SDK names and types will be finalized against legacy API. A game may requ
 
 ## Compatibility
 Keep bridge protocol version separately from game version and SDK semantic version. Add adapters or migrations for older modules. Use stable canonical game IDs and preserve saved progress when reorganizing file paths. No runtime downloading executable HTML/JS game bundles.
+
+## First implementation
+
+The legacy SDK defines game identity, orientation, categories and lifecycle states. Glow Grid uses those concepts with the local WebView transport. It has its own stable ID. Old browser game modules still need adapters.
+
+Scripts/bundle-game.mjs embeds the manifest, level data, styles, game logic and SDK/bridge.js into gameBundle.ts. No remote game URL is accepted. The host creates a new session and inserts only validated numeric checkpoint data and host configuration. Game-specific checkpoint validation currently supports Glow Grid only.
+
+1. After rendering, the game calls IQPlayBox(config, {pause}) and sends GAME_READY.
+2. The host posts HOST_RESUME or HOST_PAUSE. Backgrounding pauses until an explicit resume. Each direction numbers messages from "1" per session.
+3. The game saves level, moves, score and a 9-bit tile mask after each change via CHECKPOINT_SAVE. A mask of 511 restores the results screen. Scores never grant currency.
+4. The host queues SQLite writes in order and drains received saves before exit. Invalid messages are dropped. GAME_ERROR, startup timeout and process failure show an exit option.
+
+Only this subset ships in the preview. Ads, analytics, other engines and cloud saves remain pending.

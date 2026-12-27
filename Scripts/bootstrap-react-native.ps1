@@ -21,14 +21,18 @@ Write-Host "Creating official React Native 0.89 Android/iOS workspace..." -Foreg
 if ($LASTEXITCODE -ne 0) { throw "React Native initialization failed. Check the error above. Do not continue." }
 Push-Location $app
 try {
-  & npm install --save-exact "@op-engineering/op-sqlite@19.0.8"
-  if ($LASTEXITCODE -ne 0) { throw "SQLite installation failed." }
+  & npm install --save-exact "@op-engineering/op-sqlite@19.0.8" "react-native-webview@14.0.1"
+  if ($LASTEXITCODE -ne 0) { throw "Native dependencies installation failed." }
 } finally {
   Pop-Location
 }
 $src = Join-Path $root "Templates/native-app"
 $targetSrc = Join-Path $app "src"
 New-Item -ItemType Directory -Force -Path $targetSrc | Out-Null
+& node (Join-Path $root "Scripts/bundle-game.mjs") (Join-Path $targetSrc "gameBundle.ts")
+if ($LASTEXITCODE -ne 0) { throw "Game packaging failed." }
+Copy-Item (Join-Path $src "GameHost.tsx") $targetSrc -Force
+Copy-Item (Join-Path $src "gameStore.ts") $targetSrc -Force
 Copy-Item (Join-Path $src "App.tsx") (Join-Path $app "App.tsx") -Force
 Copy-Item (Join-Path $src "catalog.ts") (Join-Path $targetSrc "catalog.ts") -Force
 Copy-Item (Join-Path $src "theme.ts") (Join-Path $targetSrc "theme.ts") -Force

@@ -11,6 +11,10 @@ The diamond_entries table records owner, mode, unique source, optional game, sig
 
 The shared game_prices table keeps the last accepted nonnegative integer price per game. cachePrice accepts only increasing positive integer revisions. The packaged price applies until a trusted update arrives. Admin publishing and Firebase synchronization remain pending.
 
+## Game progress
+
+The first game uses game_progress(owner, game, checkpoint) with a composite primary key and a validated JSON checkpoint. Deleting a player removes their saves. Keep this data when adding the proposed fields below.
+
 ## Proposed extensions
 
 Migrate the existing profiles table before adding the columns below. Preserve IDs, nickname and active selection.

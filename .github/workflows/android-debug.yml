@@ -8,6 +8,10 @@ on:
       - '.github/workflows/android-debug.yml'
       - 'Scripts/bootstrap-react-native.ps1'
       - 'Templates/native-app/**'
+      - 'SDK/**'
+      - 'Games/**'
+      - 'Scripts/bundle-game.mjs'
+      - 'Scripts/check-game.py'
 
 permissions:
   contents: read
@@ -33,6 +37,11 @@ jobs:
         run: npx --no-install tsc --noEmit
       - name: Run local profile tests
         run: node --experimental-strip-types --test IQ-Play-Box-App/src/tests/profiles.test.mjs
+      - name: Solve bundled puzzles offline in Chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/game-test"
+          "$RUNNER_TEMP/game-test/bin/pip" install playwright==1.56.0
+          "$RUNNER_TEMP/game-test/bin/python" Scripts/check-game.py
       - name: Build standalone test APK with template signing
         working-directory: IQ-Play-Box-App/android
         run: |

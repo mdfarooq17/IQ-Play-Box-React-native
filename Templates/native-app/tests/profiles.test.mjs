@@ -178,3 +178,41 @@ test('aborted purchase leaves neither a debit nor an unlock', async t => {
   assert.equal(state.balance,30);
   assert.equal(owns(state,puzzle),false);
 });
+
+import {receiver,restoreGame,saveGame} from '../gameStore.ts';
+
+test('bridge rejects stale, malformed, oversized and privileged requests', () => {
+  const session = {sessionId:'one',gameId:'glow-grid',protocol:'iqplaybox-game/1',count:12};
+  const receive = receiver(session);
+  const ready = {...session,type:'GAME_READY',messageId:'1'};
+  assert.equal(receive('bad json'),null);
+  assert.equal(receive(JSON.stringify({...ready,sessionId:'old'})),null);
+  assert.equal(receive(JSON.stringify(ready)),'ready');
+  assert.equal(receive(JSON.stringify(ready)),null);
+  const payload = {level:0,score:0,bits:41,moves:1};
+  const msg = {...session,type:'CHECKPOINT_SAVE',messageId:'2',payload};
+  for (const patch of [{gameId:'other'},{type:'ADD_DIAMONDS'},{padding:'x'.repeat(1100)},
+    {payload:{...payload,level:12}},{payload:{...payload,bits:512}},{messageId:'9'}]) {
+    assert.equal(receive(JSON.stringify({...msg,...patch})),null);
+  }
+  assert.deepEqual(receive(JSON.stringify(msg)),payload);
+  assert.equal(receive(JSON.stringify(msg)),null);
+});
+
+test('game saves survive reopen and remain isolated across profiles and deletion', async t => {
+  const db = await setup(t);
+  const read = () => restoreGame(db,'glow-grid',12);
+  const state = {level:2,score:200,bits:511,moves:2};
+  assert.equal(await read(),null);
+  await saveGame(db,'a','glow-grid',state);
+  db.reopen();
+  assert.deepEqual(await read(),state);
+  const both = selectProfile(await loadProfiles(db),'b');
+  await saveProfiles(db,both);
+  assert.equal(await read(),null);
+  await saveGame(db,'a','glow-grid',{...state,score:0});
+  await saveProfiles(db,selectProfile(both,'a'));
+  assert.deepEqual(await read(),state);
+  await saveProfiles(db,removeProfile(both,'a'));
+  assert.equal((await db.execute('SELECT * FROM game_progress')).rows.length,0);
+});

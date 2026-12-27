@@ -9,6 +9,7 @@ import type {FilterCategory, GamePreview} from './src/catalog';
 import {addProfile, removeProfile, renameProfile, selectProfile} from './src/profiles';
 import type {PlayerProfiles} from './src/profiles';
 
+import {GameHost} from './src/GameHost';
 import {open} from '@op-engineering/op-sqlite';
 import {loadProfiles, saveProfiles} from './src/profileStore';
 
@@ -31,6 +32,7 @@ export default function App(): React.JSX.Element {
   const [tab, setTab] = useState<Tab>('Games');
   const [category, setCategory] = useState<FilterCategory>('All');
   const [query, setQuery] = useState('');
+  const [playing,setPlaying] = useState(false);
   const [selectedGame, setSelectedGame] = useState<GamePreview | null>(null);
   const games = useMemo(() => filterPreviewGames(category, query), [category, query]);
 
@@ -154,6 +156,10 @@ export default function App(): React.JSX.Element {
     ]);
   }
 
+  if (playing && profiles.activeId && selectedGame?.id === 'glow-grid') {
+    return <GameHost owner={profiles.activeId} db={getDatabase()} onExit={() => setPlaying(false)} />;
+  }
+
   if (!profileCreated) {
     return (
       <SafeAreaView style={styles.root}>
@@ -191,6 +197,10 @@ export default function App(): React.JSX.Element {
             <View style={styles.panel}>
               <Text style={styles.cardTitle}>Game details</Text>
               <Text style={styles.body}>Category: {selectedGame.category}</Text>
+              {selectedGame.available ? (
+                <PrimaryButton label="Play free" onPress={() => setPlaying(true)} />
+              ) : (
+              <>
               <Text style={styles.small}>Wallet preview only. Gameplay is coming later.</Text>
               {owns(wallet, selectedGame) ? (
                 <Text style={styles.label}>Test unlock saved</Text>
@@ -203,6 +213,8 @@ export default function App(): React.JSX.Element {
                     <Text style={styles.small}>{wallet.history.some(entry => entry.game === null) ? 'Not enough test diamonds.' : 'Open Diamonds to start your wallet preview.'}</Text>
                   )}
                 </>
+              )}
+              </>
               )}
               <PrimaryButton label="Back to catalog" onPress={() => setSelectedGame(null)} />
             </View>
@@ -222,7 +234,7 @@ export default function App(): React.JSX.Element {
             <View style={styles.sectionRow}><Text style={styles.section}>Games</Text><Text style={styles.counter}>{games.length} found</Text></View>
             {games.map(game => <Pressable key={game.id} onPress={() => openGame(game)} style={styles.gameCard} accessibilityRole="button" accessibilityLabel={'View ' + game.title}>
               <View style={styles.gameArt}><Text style={styles.gameEmoji}>{game.emoji}</Text></View>
-              <View style={styles.gameCopy}><Text style={styles.cardTitle}>{game.title}</Text><Text style={styles.cardSubtitle}>{game.category}</Text><Text style={styles.gameStatus}>{owns(wallet, game) ? 'Test unlocked' : '💎 ' + priceFor(wallet, game) + ' test'} · Coming soon</Text></View>
+              <View style={styles.gameCopy}><Text style={styles.cardTitle}>{game.title}</Text><Text style={styles.cardSubtitle}>{game.category}</Text><Text style={styles.gameStatus}>{game.available ? 'Play free · Offline' : (owns(wallet, game) ? 'Test unlocked' : '💎 ' + priceFor(wallet, game) + ' test') + ' · Coming soon'}</Text></View>
               <Text style={styles.chevron}>›</Text>
             </Pressable>)}
             {games.length === 0 && <Text style={styles.body}>No games match your search.</Text>}

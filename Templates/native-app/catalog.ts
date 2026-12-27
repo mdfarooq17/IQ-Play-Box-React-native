@@ -1,8 +1,4 @@
-/**
- * Placeholder catalog data for Phase 1 UI testing.
- * These entries are NOT integrated or playable games.
- * Actual playable catalog must originate from validated registered bundled game manifests.
- */
+// Only bundled, playable entries can set available to true.
 export type GameCategory = 'Racing' | 'Puzzle' | 'Adventure' | 'Brain';
 export type GamePreview = Readonly<{
   id: string;
@@ -10,11 +6,12 @@ export type GamePreview = Readonly<{
   category: GameCategory;
   subtitle: string;
   diamondPrice: number;
-  available: false;
+  available: boolean;
   emoji: string;
 }>;
 
 export const previewGames: readonly GamePreview[] = [
+  {id:'glow-grid', title:'Glow Grid', category:'Puzzle', subtitle:'Light every tile in 12 offline puzzles', diamondPrice:0, available:true, emoji:'✨'},
   { id: 'super-drive', title: 'Super Drive', category: 'Racing', subtitle: 'Driving and challenges', diamondPrice: 25, available: false, emoji: '🏎️' },
   { id: 'puppy-rescue', title: 'Puppy Rescue', category: 'Adventure', subtitle: 'Protect the puppy', diamondPrice: 10, available: false, emoji: '🐶' },
   { id: 'candy-pop', title: 'Candy Pop', category: 'Puzzle', subtitle: 'Match colorful candy', diamondPrice: 20, available: false, emoji: '🍬' },
