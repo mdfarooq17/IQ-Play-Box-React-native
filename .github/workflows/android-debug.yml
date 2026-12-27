@@ -28,6 +28,9 @@ jobs:
       - name: Generate official React Native project
         shell: pwsh
         run: ./Scripts/bootstrap-react-native.ps1
+      - name: Check native app TypeScript
+        working-directory: IQ-Play-Box-App
+        run: npx --no-install tsc --noEmit
       - name: Run local profile tests
         run: node --experimental-strip-types --test IQ-Play-Box-App/src/tests/profiles.test.mjs
       - name: Build standalone test APK with template signing

@@ -19,12 +19,20 @@ if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
 Write-Host "Creating official React Native 0.89 Android/iOS workspace..." -ForegroundColor Cyan
 & npx --yes @react-native-community/cli@21 init IQPlayBox --version 0.89.0 --directory "IQ-Play-Box-App" --title "IQ Play Box" --package-name "com.skyfartechdigital.iqplaybox" --pm npm --skip-git-init true --install-pods false
 if ($LASTEXITCODE -ne 0) { throw "React Native initialization failed. Check the error above. Do not continue." }
+Push-Location $app
+try {
+  & npm install --save-exact "@op-engineering/op-sqlite@19.0.8"
+  if ($LASTEXITCODE -ne 0) { throw "SQLite installation failed." }
+} finally {
+  Pop-Location
+}
 $src = Join-Path $root "Templates/native-app"
 $targetSrc = Join-Path $app "src"
 New-Item -ItemType Directory -Force -Path $targetSrc | Out-Null
 Copy-Item (Join-Path $src "App.tsx") (Join-Path $app "App.tsx") -Force
 Copy-Item (Join-Path $src "catalog.ts") (Join-Path $targetSrc "catalog.ts") -Force
 Copy-Item (Join-Path $src "theme.ts") (Join-Path $targetSrc "theme.ts") -Force
+Copy-Item (Join-Path $src "profileStore.ts") (Join-Path $targetSrc "profileStore.ts") -Force
 Copy-Item (Join-Path $src "profiles.ts") (Join-Path $targetSrc "profiles.ts") -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $targetSrc "tests") | Out-Null
 Copy-Item (Join-Path $src "tests/profiles.test.mjs") (Join-Path $targetSrc "tests/profiles.test.mjs") -Force

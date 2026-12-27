@@ -1,6 +1,6 @@
 # IQ Play Box — React Native
 
-**Prototype** · The React Native template includes temporary player profiles, game search and preview cards. Gameplay, durable saves, Firebase and ads are pending.
+**Prototype** · The React Native template includes on-device SQLite player profiles, game search and preview cards. Gameplay, game progress, Firebase and ads are pending.
 
 IQ Play Box is an **offline-first multi-game mobile application** built with React Native. Bundled HTML5, JavaScript, TypeScript, Phaser.js and Three.js games communicate with the native app through a shared Game SDK. The optional Firebase backend supports authentication, analytics, admin configuration, notifications, online activities and issue reports. AdMob is centralized at the native application layer.
 

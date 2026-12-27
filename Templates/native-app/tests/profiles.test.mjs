@@ -47,3 +47,66 @@ test('failed edits preserve the selected player and nickname', () => {
   assert.equal(state.activeId, 'a');
   assert.equal(state.players[0].nickname, 'Alpha');
 });
+
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {loadProfiles, saveProfiles} from '../profileStore.ts';
+
+function storage(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'iq-players-'));
+  const file = join(dir, 'players.sqlite');
+  let db = new DatabaseSync(file);
+  t.after(() => {db.close(); rmSync(dir, {recursive: true});});
+  return {
+    reopen() {db.close(); db = new DatabaseSync(file);},
+    async execute(sql) {return {rows: db.prepare(sql).all()};},
+    async executeBatch(commands) {
+      db.exec('BEGIN');
+      try {
+        for (const [sql, args] of commands) db.prepare(sql).run(...args);
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
+  };
+}
+
+test('players, edits, active player and removals survive disk reopen', async t => {
+  const db = storage(t);
+  const empty = await loadProfiles(db);
+  assert.deepEqual(empty, {players: [], activeId: null});
+  let next = addProfile(empty, {id: 'a', nickname: "O'Neil"});
+  next = addProfile(next, {id: 'b', nickname: 'Bravo'});
+  await saveProfiles(db, next);
+  next = selectProfile(renameProfile(next, 'b', 'فاروق'), 'a');
+  await saveProfiles(db, next);
+  for (const id of ['a', 'b']) {
+    db.reopen();
+    assert.deepEqual(await loadProfiles(db), next);
+    next = removeProfile(next, id);
+    await saveProfiles(db, next);
+  }
+  db.reopen();
+  assert.deepEqual(await loadProfiles(db), empty);
+});
+
+test('failure after deletion rolls back all player changes', async t => {
+  const db = storage(t);
+  const first = addProfile(await loadProfiles(db), {id:'a', nickname:'Alpha'});
+  await saveProfiles(db, first);
+  await assert.rejects(saveProfiles(db, {players:[{id:'b', nickname:null}], activeId:'b'}), /NOT NULL/);
+  db.reopen();
+  assert.deepEqual(await loadProfiles(db), first);
+});
+
+test('damaged selection is reported without erasing rows', async t => {
+  const db = storage(t);
+  await loadProfiles(db);
+  await db.execute("INSERT INTO profiles VALUES ('a','Alpha',0)");
+  await assert.rejects(loadProfiles(db), /selection/);
+  assert.equal((await db.execute('SELECT * FROM profiles')).rows.length, 1);
+});

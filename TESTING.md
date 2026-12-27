@@ -5,7 +5,7 @@
 2. Open a successful run and download **iq-play-box-preview** under Artifacts within seven days. Extract the ZIP. The file inside is **IQ-Play-Box-preview.apk**.
 3. Use a test phone. This build uses the generated template's test key and a release bundle so Metro can stay off. Never publish this APK. The workflow checks signing, package ID and a nonempty bundled script.
 4. After installing, enable airplane mode before opening. Verify the player form loads without a computer. Try a one-letter nickname, then a valid name. Confirm an invalid edit leaves the original name intact.
-5. Create and switch between two players. Search games, open details, then return. Delete both players and check that the form is blank. Close the app completely and reopen offline. Temporary players reset in this prototype.
+5. Create and switch between two players. Search games, open details, then return. Rename one player and select the other. Force stop and reopen offline. Check both names and the selected player. Delete the selected player, reopen and verify the remaining player is active. Delete the last player and reopen to a blank form.
 
 Record the commit, phone model, Android version and result. A successful build alone does not confirm offline launch.
 

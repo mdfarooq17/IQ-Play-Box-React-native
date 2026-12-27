@@ -1,7 +1,7 @@
 /**
  * Pure local player-profile state for the Phase 1 prototype.
  * No Firebase, storage, navigation or React imports.
- * Durable persistence and player-scoped game progress are Phase 3 work.
+ * profileStore.ts handles persistence separately.
  */
 export type Player = Readonly<{ id: string; nickname: string }>;
 export type PlayerProfiles = Readonly<{

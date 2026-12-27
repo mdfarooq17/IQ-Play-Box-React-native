@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   SafeAreaView, StatusBar, ScrollView, View, Text, TextInput,
   Pressable, StyleSheet, Alert, KeyboardAvoidingView, Platform,
@@ -8,6 +8,14 @@ import {filterPreviewGames, gameCategories} from './src/catalog';
 import type {FilterCategory, GamePreview} from './src/catalog';
 import {addProfile, removeProfile, renameProfile, selectProfile} from './src/profiles';
 import type {PlayerProfiles} from './src/profiles';
+
+import {open} from '@op-engineering/op-sqlite';
+import {loadProfiles, saveProfiles} from './profileStore';
+
+let database: ReturnType<typeof open> | undefined;
+function getDatabase() {
+  return database ??= open({name: 'iqplaybox.sqlite'});
+}
 
 type Tab = 'Games' | 'Activities' | 'Diamonds' | 'Profile';
 
@@ -24,21 +32,74 @@ export default function App(): React.JSX.Element {
   const [selectedGame, setSelectedGame] = useState<GamePreview | null>(null);
   const games = useMemo(() => filterPreviewGames(category, query), [category, query]);
 
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const saving = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function restore() {
+      try {
+        const state = await loadProfiles(getDatabase());
+        if (!cancelled) { setProfiles(state); }
+      } catch {
+        if (!cancelled) { setLoadFailed(true); }
+      } finally {
+        if (!cancelled) { setLoading(false); }
+      }
+    }
+    void restore();
+    return () => { cancelled = true; };
+  }, [attempt]);
+
+  if (loading || loadFailed) {
+    return (
+      <SafeAreaView style={styles.root}>
+        <View style={styles.welcome}>
+          <Text style={styles.label}>{loading ? 'Loading players…' : 'Could not open saved players.'}</Text>
+          {loadFailed && <PrimaryButton label="Try again" onPress={() => {
+            setLoadFailed(false);
+            setLoading(true);
+            setAttempt(value => value + 1);
+          }} />}
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  async function persist(next: PlayerProfiles, done?: () => void) {
+    if (saving.current) { return; }
+    saving.current = true;
+    try {
+      await saveProfiles(getDatabase(), next);
+      setProfiles(next);
+      done?.();
+    } catch {
+      Alert.alert('Could not save player', 'Check available device storage and try again.');
+    } finally {
+      saving.current = false;
+    }
+  }
+
   function openGame(game: GamePreview) {
     setSelectedGame(game);
   }
   function begin() {
     try {
       const cleaned = draftName.trim();
-      if (profileFormMode === 'edit' && profiles.activeId) {
-        setProfiles(renameProfile(profiles, profiles.activeId, cleaned));
-      } else {
-        const id = 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-        setProfiles(addProfile(profiles, {id, nickname: cleaned}));
-      }
-      setProfileError('');
-      setProfileFormMode(null);
-      setTab('Games');
+      const next = profileFormMode === 'edit' && profiles.activeId
+        ? renameProfile(profiles, profiles.activeId, cleaned)
+        : addProfile(profiles, {
+            id: 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10),
+            nickname: cleaned,
+          });
+      void persist(next, () => {
+        setProfileError('');
+        setDraftName('');
+        setProfileFormMode(null);
+        setTab('Games');
+      });
     } catch (error) {
       setProfileError(error instanceof Error ? error.message : 'Unable to update player');
     }
@@ -46,9 +107,9 @@ export default function App(): React.JSX.Element {
   function deleteCurrentProfile() {
     if (!profiles.activeId) {return;}
     const id = profiles.activeId;
-    Alert.alert('Remove player?', 'This preview only stores players in memory. Permanent deletion will be implemented with local storage.', [
+    Alert.alert('Remove player?', 'Remove ' + playerName + ' from this device? This cannot be undone.', [
       {text: 'Cancel', style: 'cancel'},
-      {text: 'Remove', style: 'destructive', onPress: () => {setProfiles(removeProfile(profiles, id)); setDraftName(''); setProfileError('');}},
+      {text: 'Remove', style: 'destructive', onPress: () => void persist(removeProfile(profiles, id), () => {setDraftName(''); setProfileError('');})},
     ]);
   }
 
@@ -67,7 +128,7 @@ export default function App(): React.JSX.Element {
             {profileError ? <Text style={styles.error}>{profileError}</Text> : null}
             <PrimaryButton label={profileFormMode === 'edit' ? 'Save player' : 'Start Exploring'} onPress={begin} />
             {profileFormMode !== null && <PrimaryButton label="Cancel" onPress={() => {setProfileFormMode(null); setProfileError('');}} />}
-            <Text style={styles.small}>Profiles are temporary until SQLite is integrated. They reset when the app restarts.</Text>
+            <Text style={styles.small}>Players are saved on this device. No internet required.</Text>
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -122,12 +183,12 @@ export default function App(): React.JSX.Element {
           <View style={styles.panel}>
             <Text style={styles.section}>Player profile</Text>
             <Text style={styles.body}>Nickname: {playerName}</Text>
-            <Text style={styles.small}>Local guest profiles. Email sign-in and logout will be integrated later. This preview resets on restart.</Text>
+            <Text style={styles.small}>Saved on this device only. Clearing app data removes your players.</Text>
             <Text style={styles.label}>Choose a player</Text>
             {profiles.players.map(player => <Pressable key={player.id} accessibilityRole="button"
               accessibilityState={{selected: player.id === profiles.activeId}}
               style={[styles.profileOption, player.id === profiles.activeId && styles.profileSelected]}
-              onPress={() => setProfiles(previous => selectProfile(previous, player.id))}>
+              onPress={() => void persist(selectProfile(profiles, player.id))}>
               <Text style={styles.cardTitle}>{player.nickname}</Text>
               <Text style={styles.cardSubtitle}>{player.id === profiles.activeId ? 'Current player' : 'Switch player'}</Text>
             </Pressable>)}

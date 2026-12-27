@@ -1,7 +1,13 @@
 # Data Model and Storage Contract
 Version 1.0 | Proposed SQLite + Firestore schema; finalize after account/profile ownership decision.
 
-## Local database (SQLite proposed)
+## Current local profile storage
+
+The mobile preview opens iqplaybox.sqlite with OP-SQLite 19.0.8. The profiles table stores id, nickname and is_active. A single batch saves up to eight players with exactly one selected when any exist. Read failures offer retry and never initialize a replacement roster. An uninstall or app data reset can remove these local profiles.
+
+## Proposed extensions
+
+Migrate the existing profiles table before adding the columns below. Preserve IDs, nickname and active selection.
 ```text
 profiles(id PK, account_uid nullable, nickname, avatar, age_band, created_at, updated_at)
 wallets(id PK, owner_kind, owner_id, balance, version, updated_at)
