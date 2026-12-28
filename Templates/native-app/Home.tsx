@@ -11,7 +11,7 @@ function Icon({name,size=20,color='#7850d2',filled=false}:{name:string;size?:num
 }
 function Wash({warm=false}:{warm?:boolean}) {
   return <Image source={warm?require('./art/banner.png'):require('./art/header.png')}
-    resizeMode="stretch" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%'}}/>;
+    resizeMode="stretch" style={{position:'absolute',top:0,left:0,width:'100%',height:warm?82:74}}/>;
 }
 export const logo = require('./art/iq-play-box-mark.png');
 const diamond = require('./art/diamond.png');
@@ -57,10 +57,11 @@ export function Home({wallet,saved,toggle,open,searching,close,query,setQuery,ca
     const fav=saved.includes(g.id);
     const color=tones[g.category];
     const badge=g.available?'Free':owns(wallet,g)?'Unlocked':String(priceFor(wallet,g));
-    return <View key={g.id} style={[s.card,{width:small?Math.max(142,Math.min(188,Math.floor(width*.36))):gridWidth}]}>
+    const cardWidth=small?Math.max(142,Math.min(188,Math.floor(width*.36))):gridWidth;
+    return <View key={g.id} style={[s.card,{width:cardWidth}]}>
       <Pressable onPress={()=>open(g)} accessibilityRole="button" accessibilityLabel={g.title+(g.available?' play free':' preview')}>
         <View>
-          <Image source={g.cover} style={{width:'100%',aspectRatio:1.42}}/>
+          <Image source={g.cover} resizeMode="cover" style={{width:cardWidth,height:Math.round(cardWidth/1.42)}}/>
           {!g.available&&<Text style={{position:'absolute',right:6,bottom:5,fontSize:10,color:'white',backgroundColor:'#281538db',paddingHorizontal:6,borderRadius:7}}>Preview</Text>}
         </View>
         <View style={[s.badge,g.available&&{backgroundColor:'#007f70'}]}>

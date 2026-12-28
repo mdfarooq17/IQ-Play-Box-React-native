@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {Image,Pressable,ScrollView,StyleSheet as S,Text,TextInput,View} from 'react-native';
+import {Image,StatusBar,Pressable,ScrollView,StyleSheet as S,Text,TextInput,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {ages,questions} from './quiz';
 import type {Player} from './profiles';
@@ -24,8 +24,8 @@ export function Splash() {
 }
 function Scene({title}:{title:string}) {
   return <View style={s.scene}>
-    <Image source={require('./art/header.png')} resizeMode="stretch" style={{position:'absolute',top:0,width:'100%',height:'100%'}}/>
-    <Image source={require('./art/iq-play-box-mark.png')} style={{width:74,height:74}}/>
+    <Image source={require('./art/header.png')} resizeMode="stretch" style={{position:'absolute',top:0,width:'100%',height:230}}/>
+    <Image source={require('./art/iq-play-box-mark.png')} style={{width:74,height:74,borderRadius:18}}/>
     <Text style={{fontSize:25,color:'white',fontWeight:'800'}}>{title}</Text>
     <Text style={{color:'white'}}>IQ Play Box</Text>
   </View>;
@@ -35,7 +35,7 @@ export function PlayerForm({player,error,cancel,save}:{player?:Player;error:stri
   const [age,setAge]=useState(player?.age??'');
   const [avatar,setAvatar]=useState(player?.avatar??'rocket');
   const [missing,setMissing]=useState(false);
-  return <SafeAreaView style={s.root}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:30}}>
+  return <SafeAreaView style={s.root}><StatusBar barStyle="dark-content"/><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:30}}>
     <Scene title={player?'Edit your profile':'Create your player'}/>
     <View style={s.form}>
       <Text style={s.label}>Nickname</Text>
@@ -55,7 +55,7 @@ export function PlayerForm({player,error,cancel,save}:{player?:Player;error:stri
   </ScrollView></SafeAreaView>;
 }
 export function Picker({players,choose,add}:{players:readonly Player[];choose:(id:string)=>void;add:()=>void}) {
-  return <SafeAreaView style={s.root}><ScrollView contentContainerStyle={{paddingBottom:28}}>
+  return <SafeAreaView style={s.root}><StatusBar barStyle="dark-content"/><ScrollView contentContainerStyle={{paddingBottom:28}}>
     <Scene title="Who’s playing?"/>
     <View style={s.form}>{players.map(p=><Pressable key={p.id} style={[s.row,s.field]} onPress={()=>choose(p.id)}>
       <Avatar name={p.avatar}/><Text style={[s.label,{flex:1}]}>{p.nickname}</Text><Text style={s.note}>{p.age??''}  ›</Text>

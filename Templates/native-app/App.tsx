@@ -237,7 +237,9 @@ function PlayerApp() {
         {selectedGame ? (
           <>
             <Pressable accessibilityRole="button" onPress={() => setSelectedGame(null)}><Text style={styles.back}>‹ Back to games</Text></Pressable>
-            <View style={styles.hero}><Image source={selectedGame.cover} style={{width:'100%',aspectRatio:1.42,borderRadius:16}}/><Text style={styles.heroTitle}>{selectedGame.title}</Text><Text style={styles.heroSubtitle}>{selectedGame.subtitle}</Text></View>
+            <View style={styles.hero}><View style={{width:'100%',aspectRatio:1.42,marginBottom:14}}>
+              <Image source={selectedGame.cover} resizeMode="cover" style={{width:'100%',height:'100%',borderRadius:16}}/>
+            </View><Text style={styles.heroTitle}>{selectedGame.title}</Text><Text style={styles.heroSubtitle}>{selectedGame.subtitle}</Text></View>
             <View style={styles.panel}>
               <Text style={styles.cardTitle}>Game details</Text>
               <Text style={styles.body}>Category: {selectedGame.category}</Text>
@@ -305,7 +307,7 @@ function PlayerApp() {
             </View>
             <Action label="Edit player" onPress={edit}/>
             <Action label={score===null?'Try the skills check':'Skills check · '+score+'/12'} secondary onPress={()=>go('Activities')}/>
-            <Action label={'Switch players ('+profiles.players.length+')'} secondary onPress={()=>void leave()}/>
+            <Action label={'Favorites · '+saved.length} secondary onPress={()=>go('Games')}/>
             {profiles.players.length<8&&<Action label="+ Add player" secondary onPress={add}/>}
             <Action label="Log out" secondary onPress={()=>void leave()}/>
             <Pressable style={{padding:12}} onPress={deleteCurrentProfile}>
