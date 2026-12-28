@@ -3,7 +3,7 @@ import {Image,Pressable,ScrollView,StyleSheet as S,Text,TextInput,useWindowDimen
 import {icons} from './symbols';
 import {filterPreviewGames,gameCategories,previewGames} from './catalog';
 import type {GamePreview, FilterCategory} from './catalog';
-import {priceFor,owns} from './wallet';
+import {priceFor,owns,activityKey} from './wallet';
 import type {Wallet} from './wallet';
 
 function Icon({name,size=20,color='#7850d2',filled=false}:{name:string;size?:number;color?:string;filled?:boolean}) {
@@ -56,8 +56,8 @@ export function Home({wallet,saved,toggle,open,searching,close,query,setQuery,ca
   function card(g:GamePreview,small=false) {
     const fav=saved.includes(g.id);
     const color=tones[g.category];
-    const badge=g.available?'Free':owns(wallet,g)?'Unlocked':priceFor(wallet,g)+' test';
-    return <View key={g.id} style={[s.card,{width:small?Math.min(188,Math.floor(width*.36)):gridWidth}]}>
+    const badge=g.available?'Free':owns(wallet,g)?'Unlocked':String(priceFor(wallet,g));
+    return <View key={g.id} style={[s.card,{width:small?Math.max(142,Math.min(188,Math.floor(width*.36))):gridWidth}]}>
       <Pressable onPress={()=>open(g)} accessibilityRole="button" accessibilityLabel={g.title+(g.available?' play free':' preview')}>
         <View>
           <Image source={g.cover} style={{width:'100%',aspectRatio:1.42}}/>
@@ -76,7 +76,7 @@ export function Home({wallet,saved,toggle,open,searching,close,query,setQuery,ca
         </View>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityState={{selected:fav}} accessibilityLabel={(fav?'Unsave ':'Save ')+g.title}
-        onPress={()=>toggle(g.id)} style={s.heart} hitSlop={6}>
+        onPress={()=>toggle(g.id)} style={s.heart} hitSlop={8}>
         <Icon name="heart" color={fav?'#fb3876':'#827695'} size={16} filled={fav}/>
       </Pressable>
     </View>;
@@ -91,11 +91,11 @@ export function Home({wallet,saved,toggle,open,searching,close,query,setQuery,ca
         placeholder="Search games" placeholderTextColor="#796e93" onChangeText={setQuery}/>
       <Pressable onPress={close} accessibilityLabel="Close search" hitSlop={8}><Icon name="close"/></Pressable>
     </View> : <>
-      <Pressable onPress={()=>go('Diamonds')} style={s.banner}>
+      <Pressable onPress={()=>go('Activities')} style={s.banner}>
         <Wash warm/><Image source={diamond} style={{width:45,height:45}} resizeMode="contain"/>
-        <View style={{flex:1}}><Text style={{color:'white',fontSize:18,fontWeight:'600'}}>Diamond rewards</Text>
-          <Text style={{color:'white',fontSize:13}}>Try the wallet</Text></View>
-        <View style={s.search}><Text style={{color:'white',fontSize:17}}>{wallet.balance}</Text><Text style={{fontSize:10,color:'white'}}>Test</Text></View>
+        <View style={{flex:1}}><Text style={{color:'white',fontSize:18,fontWeight:'600'}}>Earn diamonds</Text>
+          <Text style={{color:'white',fontSize:13}}>Activities · Test rewards</Text></View>
+        <View style={s.search}><Text style={{color:'white',fontSize:17}}>{wallet.history.find(e=>e.source===activityKey())?.delta??0}</Text><Text style={{fontSize:10,color:'white'}}>Today</Text></View>
         <Icon name="arrow" color="white"/>
       </Pressable>
       <View style={s.heading}><Image source={require('./art/heart.png')} style={s.navArt}/><Text style={s.title}>Favorites</Text></View>

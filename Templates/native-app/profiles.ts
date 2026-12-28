@@ -3,7 +3,7 @@
  * No Firebase, storage, navigation or React imports.
  * profileStore.ts handles persistence separately.
  */
-export type Player = Readonly<{ id: string; nickname: string }>;
+export type Player = Readonly<{ id: string; nickname: string; age?:string; avatar?:string }>;
 export type PlayerProfiles = Readonly<{
   players: readonly Player[];
   activeId: string | null;

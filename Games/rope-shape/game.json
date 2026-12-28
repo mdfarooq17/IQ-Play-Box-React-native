@@ -1,0 +1,10 @@
+{
+  "id": "rope-shape",
+  "name": "Rope Shape",
+  "category": "puzzle",
+  "subtitle": "Trace the target shape with a rope",
+  "order": 0.5,
+  "status": "preview",
+  "defaultPrice": 15,
+  "cover": "assets/cover.webp"
+}

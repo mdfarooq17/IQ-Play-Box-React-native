@@ -233,3 +233,52 @@ test('favorites persist per player, can be removed and clear on deletion',async 
   await saveProfiles(db,removeProfile(both,'a'));
   assert.equal((await db.execute('SELECT * FROM favorites')).rows.length,0);
 });
+
+import {loggedOut,logout} from '../profileStore.ts';
+import {completeActivity,lastScore} from '../wallet.ts';
+import {questions,ages} from '../quiz.ts';
+
+test('existing roster gains player details and persists logout until selection',async t=>{
+  const db=storage(t);
+  await db.execute('CREATE TABLE profiles(id TEXT PRIMARY KEY,nickname TEXT,is_active INTEGER)');
+  await db.execute("INSERT INTO profiles VALUES('a','Ali',1)");
+  const state=await loadProfiles(db);
+  assert.equal(state.players[0].nickname,'Ali');
+  Object.assign(state.players[0],{avatar:'heart',age:'6-8'});
+  await saveProfiles(db,state);
+  await logout(db);
+  db.reopen();
+  assert.equal(await loggedOut(db),true);
+  assert.deepEqual(await loadProfiles(db),state);
+  await saveProfiles(db,state);
+  assert.equal(await loggedOut(db),false);
+  await saveProfiles(db,removeProfile(state,'a'));
+  assert.equal((await db.execute('SELECT * FROM player_details')).rows.length,0);
+});
+
+test('each age group has twelve questions with one matching answer',()=>{
+  for(const age of ages) {
+    const list=questions(age);
+    assert.equal(list.length,12);
+    for(const q of list){
+      assert.equal(new Set(q.choices).size,3);
+      assert.ok(q.choices.includes(q.correct));
+    }
+  }
+});
+
+test('skills credit once per player per local day, practice updates latest score',async t=>{
+  const db=await setup(t);
+  const day=new Date(2026,11,28,10);
+  await completeActivity(db,'a',8,day);
+  assert.equal((await completeActivity(db,'a',11,day)).balance,35);
+  db.reopen();
+  assert.equal(await lastScore(db),11);
+  await assert.rejects(completeActivity(db,'a',13,day));
+  assert.equal((await completeActivity(db,'a',10,new Date(2026,11,29))).balance,40);
+  await saveProfiles(db,selectProfile(await loadProfiles(db),'b'));
+  assert.equal(await lastScore(db),null);
+  assert.equal((await completeActivity(db,'b',9,day)).balance,5);
+  await saveProfiles(db,removeProfile(await loadProfiles(db),'b'));
+  assert.equal(await lastScore(db),10);
+});

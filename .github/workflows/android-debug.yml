@@ -67,3 +67,33 @@ jobs:
           path: IQ-Play-Box-App/android/app/build/outputs/apk/release/IQ-Play-Box-preview.apk
           if-no-files-found: error
           retention-days: 7
+
+  android-ui:
+    needs: android-preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: iq-play-box-preview
+      - name: Launch a fresh offline Android test device
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sudo chown "$USER" /dev/kvm
+          image="system-images;android-35;google_apis;x86_64"
+          sdkmanager "emulator" "$image"
+          echo no | avdmanager create avd -n iqtest -k "$image" -d pixel_5
+          emulator -avd iqtest -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
+          timeout 360 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail /tmp/emu.log; exit 1; }
+          adb shell input keyevent 82
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb install IQ-Play-Box-preview.apk
+          python3 Scripts/android-ui.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-ui
+          path: screens/*.png
+          retention-days: 7

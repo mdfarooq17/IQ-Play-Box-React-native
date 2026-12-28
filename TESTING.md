@@ -64,4 +64,8 @@ Open Games in airplane mode and select Glow Grid. Tap the center to solve level 
 
 ## Catalog
 
-Check the home screen on a narrow phone. Verify 14 entries, profile-specific favorites after restart, search, category filtering, Rewards, and return from Glow Grid. Only Glow Grid launches. All other entries are previews and use sample test prices.
+Check the home screen on a narrow phone. Verify 15 entries, profile-specific favorites after restart, search, category filtering, Rewards, and return from Glow Grid. Only Glow Grid launches. All other entries are previews and use sample test prices.
+
+## Family flows
+
+Check upgrade from an existing nickname-only player. Edit age and avatar, relaunch and verify saves. Log out and relaunch into the picker. Switch players and verify favorites, score and wallet isolation. A completed practice session awards five trial diamonds once per device day per player. Repeating updates the score only. Check Android Back from details, search, profile editing and game play.

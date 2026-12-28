@@ -35,6 +35,8 @@ New-Item -ItemType Directory -Force -Path $targetSrc | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Game packaging failed." }
 & node (Join-Path $root "Scripts/catalog.mjs")
 if ($LASTEXITCODE -ne 0) { throw "Catalog packaging failed." }
+Copy-Item (Join-Path $src "Family.tsx") $targetSrc -Force
+Copy-Item (Join-Path $src "quiz.ts") $targetSrc -Force
 Copy-Item (Join-Path $src "Home.tsx") $targetSrc -Force
 Copy-Item (Join-Path $src "favorites.ts") $targetSrc -Force
 Copy-Item (Join-Path $src "GameHost.tsx") $targetSrc -Force

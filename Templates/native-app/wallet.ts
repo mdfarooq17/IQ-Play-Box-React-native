@@ -1,7 +1,7 @@
 import type {ProfileDatabase} from './profileStore';
 
 type Game = {id: string; diamondPrice: number; available: boolean};
-type Entry = {game: string | null; delta: number; time: number};
+type Entry = {source:string; game: string | null; delta: number; time: number};
 export type Wallet = {balance: number; history: Entry[]; prices: Map<string, number>};
 export const emptyWallet: Wallet = {balance: 0, history: [], prices: new Map()};
 
@@ -46,11 +46,11 @@ export function owns(wallet: Wallet, game: Game) {
 
 type Mode = 'preview' | 'local';
 export async function readWallet(db: ProfileDatabase, mode: Mode): Promise<Wallet> {
-  const entries = await db.execute(`SELECT game, delta, created FROM diamond_entries
+  const entries = await db.execute(`SELECT source, game, delta, created FROM diamond_entries
     JOIN profiles ON profiles.id = owner WHERE is_active = 1 AND mode = '${mode === 'preview' ? 'preview' : 'local'}'
     ORDER BY diamond_entries.rowid DESC`);
   const history = entries.rows.map(row => ({
-    game: row.game == null ? null : String(row.game),
+    source:String(row.source), game: row.game == null ? null : String(row.game),
     delta: Number(row.delta), time: Number(row.created),
   }));
   const prices = new Map<string, number>();
@@ -88,4 +88,28 @@ export async function unlock(db: ProfileDatabase, owner: string, mode: Mode, gam
       cost, game.id, String(game.diamondPrice), cost, owner, mode],
   ]]);
   return readWallet(db, mode);
+}
+
+export function activityKey(now = new Date()) {
+  return ['skills',now.getFullYear(),now.getMonth()+1,now.getDate()].join('-');
+}
+
+export async function completeActivity(db:ProfileDatabase,owner:string,score:number,now=new Date()) {
+  if (!Number.isInteger(score) || score<0 || score>12) {throw new Error('Invalid score');}
+  await db.execute('CREATE TABLE IF NOT EXISTS skills(owner TEXT PRIMARY KEY, score INTEGER, completed INTEGER)');
+  await db.execute(`CREATE TRIGGER IF NOT EXISTS clear_skills AFTER DELETE ON profiles
+    BEGIN DELETE FROM skills WHERE owner=OLD.id; END`);
+  await db.executeBatch([
+    ['INSERT OR REPLACE INTO skills SELECT id,?,? FROM profiles WHERE id=? AND is_active=1',
+      [String(score),String(now.getTime()),owner]],
+    [`INSERT INTO diamond_entries SELECT id,'preview',?,NULL,5,? FROM profiles
+      WHERE id=? AND is_active=1 ON CONFLICT(owner,mode,source) DO NOTHING`,
+      [activityKey(now),String(now.getTime()),owner]],
+  ]);
+  return readWallet(db,'preview');
+}
+export async function lastScore(db:ProfileDatabase) {
+  await db.execute('CREATE TABLE IF NOT EXISTS skills(owner TEXT PRIMARY KEY, score INTEGER, completed INTEGER)');
+  const {rows}=await db.execute('SELECT score FROM skills JOIN profiles ON owner=id WHERE is_active=1');
+  return rows.length? Number(rows[0].score):null;
 }

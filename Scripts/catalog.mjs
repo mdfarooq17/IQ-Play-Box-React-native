@@ -9,7 +9,7 @@ async function convert(source,name,width) {
   await sharp(source).resize({width,withoutEnlargement:true}).png().toFile(out+'/'+name+'.png');
 }
 for (const file of readdirSync('Assets/brand')) {
-  if (file.endsWith('.webp')) await convert('Assets/brand/'+file,file.slice(0,-5),240);
+  if (file.endsWith('.webp')) await convert('Assets/brand/'+file,file.slice(0,-5),file==='iq-play-box.webp'?640:240);
 }
 const games = [];
 for (const folder of readdirSync('Games',{withFileTypes:true})) {
@@ -56,4 +56,13 @@ for (const [key,colors] of Object.entries({header:['#5222f5','#8032fb','#ba48f5'
   const stops=colors.map((color,i)=>'<stop offset="'+(i*50)+'%" stop-color="'+color+'"/>').join('');
   const arc=key==='banner'?'<circle cx="590" cy="80" r="225" fill="none" stroke="white" stroke-opacity=".12" stroke-width="44"/>':'';
   await convert(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="170"><defs><linearGradient id="a" x2="100%" y2="65%">'+stops+'</linearGradient></defs><rect width="800" height="170" fill="url(#a)"/>'+arc+'</svg>'),key,800);
+}
+
+for (const [density,size] of Object.entries({mdpi:48,hdpi:72,xhdpi:96,xxhdpi:144,xxxhdpi:192})) {
+  const folder=app+'/android/app/src/main/res/mipmap-'+density;
+  mkdirSync(folder,{recursive:true});
+  for (const name of ['ic_launcher','ic_launcher_round']) {
+    await sharp('Assets/brand/iq-play-box-mark.webp').resize(size,size,{fit:'contain',background:'#662de8'})
+      .png().toFile(folder+'/'+name+'.png');
+  }
 }

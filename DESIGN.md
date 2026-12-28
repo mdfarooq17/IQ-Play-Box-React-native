@@ -45,3 +45,9 @@ Preserve the recognizable IQ Play Box playful, polished game-hub look while conv
 
 ## Visual QA gate
 Capture old web screen references, then capture matched native screens on representative phone sizes. Compare layout/typography/artwork/navigation, fix keyboard, safe areas, notch, rotation, dark mode, accessibility and performance before marking parity complete.
+
+## Android v2.1 reference review
+
+The uploaded build uses bundled web screens. Its purple splash, overlapping white onboarding card, four age bands, five avatars, game shelves, two-column library and player picker guide the native preview. Use its original logo and artwork. Home links to activities and the balance opens Rewards. Keep diamonds and avoid the old timed coin model.
+
+The native preview offers local logout and age-based practice. The reference parent area, PIN, time limits, weekly assessment scheduling and theme switch remain separate work. Trial credits use the device date and have no monetary value.

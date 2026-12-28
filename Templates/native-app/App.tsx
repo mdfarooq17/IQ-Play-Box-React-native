@@ -1,11 +1,12 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {
-  Image, StatusBar, ScrollView, View, Text, TextInput,
-  Pressable, StyleSheet, Alert, KeyboardAvoidingView, Platform,
+  Image, StatusBar, ScrollView, View, Text, BackHandler,
+  Pressable, StyleSheet, Alert,
 } from 'react-native';
 import {colors, spacing} from './src/theme';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
-import {Header,Dock,Home,logo} from './src/Home';
+import {Header,Dock,Home} from './src/Home';
+import {Avatar,PlayerForm,Splash,Picker,Activities,Action} from './src/Family';
 import {favorites,markFavorite} from './src/favorites';
 import {previewGames} from './src/catalog';
 import type {FilterCategory, GamePreview} from './src/catalog';
@@ -14,9 +15,9 @@ import type {PlayerProfiles} from './src/profiles';
 
 import {GameHost} from './src/GameHost';
 import {open} from '@op-engineering/op-sqlite';
-import {loadProfiles, saveProfiles} from './src/profileStore';
+import {loadProfiles, saveProfiles, loggedOut, logout} from './src/profileStore';
 
-import {emptyWallet, initWallet, owns, priceFor, readWallet, startPreview, unlock} from './src/wallet';
+import {emptyWallet, initWallet, owns, priceFor, readWallet, startPreview, unlock, completeActivity, activityKey, lastScore} from './src/wallet';
 
 let database: ReturnType<typeof open> | undefined;
 function getDatabase() {
@@ -30,7 +31,10 @@ export default function App(): React.JSX.Element {
 }
 function PlayerApp() {
   const [profiles, setProfiles] = useState<PlayerProfiles>({players: [], activeId: null});
-  const [draftName, setDraftName] = useState('');
+  const [picker,setPicker]=useState(false);
+  const [score,setScore]=useState<number|null>(null);
+  const [splash,setSplash]=useState(true);
+  const player=profiles.players.find(item=>item.id===profiles.activeId);
   const [profileFormMode, setProfileFormMode] = useState<'create' | 'edit' | null>(null);
   const [profileError, setProfileError] = useState('');
   const playerName = profiles.players.find(player => player.id === profiles.activeId)?.nickname ?? 'Guest Player';
@@ -75,7 +79,9 @@ function PlayerApp() {
         await initWallet(getDatabase());
         const savedWallet = await readWallet(getDatabase(), 'preview');
         const list=await favorites(getDatabase());
-        if (!cancelled) { setSaved(list); setProfiles(state); setWallet(savedWallet); }
+        const signedOut=await loggedOut(getDatabase());
+        const latest=await lastScore(getDatabase());
+        if (!cancelled) {setPicker(signedOut);setScore(latest);setSaved(list); setProfiles(state); setWallet(savedWallet); }
       } catch {
         if (!cancelled) { setLoadFailed(true); }
       } finally {
@@ -86,7 +92,23 @@ function PlayerApp() {
     return () => { cancelled = true; };
   }, [attempt]);
 
-  if (loading || loadFailed) {
+  useEffect(()=>{
+    const timer=setTimeout(()=>setSplash(false),950);
+    return ()=>clearTimeout(timer);
+  },[]);
+  useEffect(()=>{
+    if (playing) {return;}
+    const back=BackHandler.addEventListener('hardwareBackPress',()=>{
+      if (profileFormMode) {setProfileFormMode(null);setProfileError('');return true;}
+      if (picker) {return false;}
+      if (selectedGame) {setSelectedGame(null);return true;}
+      if (searching || tab!=='Games' || category!=='All') {go('Games');return true;}
+      return false;
+    });
+    return ()=>back.remove();
+  });
+  if (splash || loading) {return <Splash/>;}
+  if (loadFailed) {
     return (
       <SafeAreaView style={styles.root}>
         <View style={styles.welcome}>
@@ -109,6 +131,8 @@ function PlayerApp() {
       try {
         const savedWallet = await readWallet(getDatabase(), 'preview');
         setSaved(await favorites(getDatabase()));
+        setScore(await lastScore(getDatabase()));
+        setPicker(false);
         setProfiles(next);
         setWallet(savedWallet);
       } catch {
@@ -155,7 +179,7 @@ function PlayerApp() {
   function openGame(game: GamePreview) {
     setSelectedGame(game);
   }
-  function begin() {
+  function begin(draftName:string,age:string,avatar:string) {
     try {
       const cleaned = draftName.trim();
       const next = profileFormMode === 'edit' && profiles.activeId
@@ -164,11 +188,12 @@ function PlayerApp() {
             id: 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10),
             nickname: cleaned,
           });
-      void persist(next, () => {
+      const updated={...next,players:next.players.map(item=>item.id===next.activeId?{...item,age,avatar}:item)};
+      void persist(updated, () => {
         setProfileError('');
-        setDraftName('');
+        
         setProfileFormMode(null);
-        setTab('Games');
+        go(profileFormMode==='edit'?'Profile':'Games');
       });
     } catch (error) {
       setProfileError(error instanceof Error ? error.message : 'Unable to update player');
@@ -177,9 +202,9 @@ function PlayerApp() {
   function deleteCurrentProfile() {
     if (!profiles.activeId) {return;}
     const id = profiles.activeId;
-    Alert.alert('Remove player?', 'Remove ' + playerName + ' and their wallet history from this device? This cannot be undone.', [
+    Alert.alert('Remove player?', 'Remove ' + playerName + ' and their favorites, game saves, scores and wallet history from this device? This cannot be undone.', [
       {text: 'Cancel', style: 'cancel'},
-      {text: 'Remove', style: 'destructive', onPress: () => void persist(removeProfile(profiles, id), () => {setDraftName(''); setProfileError('');})},
+      {text: 'Remove', style: 'destructive', onPress: () => void persist(removeProfile(profiles, id), () => { setProfileError('');})},
     ]);
   }
 
@@ -187,26 +212,21 @@ function PlayerApp() {
     return <GameHost owner={profiles.activeId} db={getDatabase()} onExit={() => setPlaying(false)} />;
   }
 
+  function edit() {setProfileError('');setProfileFormMode('edit');}
+  function add() {setProfileError('');setProfileFormMode('create');}
+  async function leave() {
+    if (saving.current) {return;}
+    saving.current=true;
+    try {await logout(getDatabase());go('Games');setPicker(true);}
+    catch {Alert.alert('Could not log out','Please try again.');}
+    finally {saving.current=false;}
+  }
+  if (picker && !profileFormMode && profiles.players.length) {
+    return <Picker players={profiles.players} add={add} choose={id=>void persist(selectProfile(profiles,id),()=>go('Games'))}/>;
+  }
   if (!profileCreated) {
-    return (
-      <SafeAreaView style={styles.root}>
-        <StatusBar barStyle="dark-content" />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.welcome}>
-          <Image source={logo} style={{width:104,height:104,marginBottom:16}} resizeMode="contain"/>
-          <Text style={styles.welcomeTitle}>IQ Play Box</Text>
-          <Text style={styles.welcomeSubtitle}>Your world of games and learning</Text>
-          <View style={styles.form}>
-            <Text style={styles.label}>{profileFormMode === 'edit' ? 'Edit your player' : 'Create your player'}</Text>
-            <TextInput style={styles.field} placeholder="Player nickname" placeholderTextColor="#938BA6" maxLength={18}
-              value={draftName} onChangeText={setDraftName} accessibilityLabel="Player nickname" />
-            {profileError ? <Text style={styles.error}>{profileError}</Text> : null}
-            <PrimaryButton label={profileFormMode === 'edit' ? 'Save player' : 'Start Exploring'} onPress={begin} />
-            {profileFormMode !== null && <PrimaryButton label="Cancel" onPress={() => {setProfileFormMode(null); setProfileError('');}} />}
-            <Text style={styles.small}>Players are saved on this device. No internet required.</Text>
-          </View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    );
+    return <PlayerForm player={profileFormMode==='edit'?player:undefined} error={profileError} save={begin}
+      cancel={profiles.players.length?()=>{setProfileError('');setProfileFormMode(null);}:undefined}/>;
   }
 
   return (
@@ -234,7 +254,7 @@ function PlayerApp() {
                   {wallet.balance >= priceFor(wallet, selectedGame) ? (
                     <PrimaryButton label="Try unlocking" onPress={() => confirmTrial(selectedGame)} />
                   ) : (
-                    <Text style={styles.small}>{wallet.history.some(entry => entry.game === null) ? 'Not enough test diamonds.' : 'Open Diamonds to start your wallet preview.'}</Text>
+                    <Text style={styles.small}>{wallet.history.some(entry => entry.source === 'trial') ? 'Not enough test diamonds.' : 'Open Rewards to start your wallet preview.'}</Text>
                   )}
                 </>
               )}
@@ -248,21 +268,28 @@ function PlayerApp() {
             searching={searching} close={()=>go('Games')} query={query} setQuery={setQuery}
             category={category} select={setCategory} go={go}/>
         ) : tab === 'Activities' ? (
-          <Placeholder title="Activities" emoji="🧠" detail="Educational quizzes will appear here. Some will load from Firebase, but bundled activities will work offline." />
+          <Activities key={playerName} age={player?.age} edit={edit} previous={score}
+            earned={wallet.history.some(entry=>entry.source===activityKey())}
+            finish={async result=>{
+              try {
+                const refreshed=await completeActivity(getDatabase(),profiles.activeId!,result);
+                setWallet(refreshed);setScore(result);
+              } catch(error) {Alert.alert('Unable to save','Try again.');throw error;}
+            }}/> 
         ) : tab === 'Diamonds' ? (
           <View style={styles.panel}>
             <Text style={styles.label}>{playerName} · Wallet preview</Text>
             <Text style={styles.section}>💎 {wallet.balance} test diamonds</Text>
             <Text style={styles.body}>Test unlocks stay on this device. They won’t carry over to playable games or affect your email reward.</Text>
-            {!wallet.history.some(entry => entry.game === null) && <PrimaryButton label="Get 30 test diamonds" onPress={() => {
+            {!wallet.history.some(entry => entry.source === 'trial') && <PrimaryButton label="Get 30 test diamonds" onPress={() => {
               if (profiles.activeId) { void updateTrial(profiles.activeId); }
             }} />}
             <Text style={styles.section}>History</Text>
             {!wallet.history.length && <Text style={styles.small}>No transactions yet.</Text>}
             {wallet.history.map(entry => (
-              <View key={entry.game ?? 'trial'} style={styles.profileOption}>
+              <View key={entry.source} style={styles.profileOption}>
                 <View style={styles.gameCopy}>
-                  <Text style={styles.cardTitle}>{entry.game ? previewGames.find(g => g.id === entry.game)?.title ?? entry.game : 'Trial credit'}</Text>
+                  <Text style={styles.cardTitle}>{entry.game ? previewGames.find(g => g.id === entry.game)?.title ?? entry.game : entry.source==='trial'?'Trial credit':'Skills check'}</Text>
                   <Text style={styles.small}>{new Date(entry.time).toLocaleString()}</Text>
                 </View>
                 <Text style={styles.label}>{entry.delta > 0 ? '+' : ''}{entry.delta} 💎</Text>
@@ -271,20 +298,19 @@ function PlayerApp() {
           </View>
         ) : (
           <View style={styles.panel}>
-            <Text style={styles.section}>Player profile</Text>
-            <Text style={styles.body}>Nickname: {playerName}</Text>
-            <Text style={styles.small}>Saved on this device only. Clearing app data removes your players.</Text>
-            <Text style={styles.label}>Choose a player</Text>
-            {profiles.players.map(player => <Pressable key={player.id} accessibilityRole="button"
-              accessibilityState={{selected: player.id === profiles.activeId}}
-              style={[styles.profileOption, player.id === profiles.activeId && styles.profileSelected]}
-              onPress={() => void persist(selectProfile(profiles, player.id))}>
-              <Text style={styles.cardTitle}>{player.nickname}</Text>
-              <Text style={styles.cardSubtitle}>{player.id === profiles.activeId ? 'Current player' : 'Switch player'}</Text>
-            </Pressable>)}
-            <PrimaryButton label="Add player" onPress={() => {setDraftName(''); setProfileError(''); setProfileFormMode('create');}} />
-            <PrimaryButton label="Change nickname" onPress={() => {setDraftName(playerName); setProfileError(''); setProfileFormMode('edit');}} />
-            <PrimaryButton label="Remove current player" onPress={deleteCurrentProfile} />
+            <View style={{alignItems:'center',gap:6}}>
+              <Avatar name={player?.avatar} size={76}/>
+              <Text style={styles.label}>{playerName}</Text>
+              <Text style={styles.body}>{player?.age?player.age+' years · ':''}On this device</Text>
+            </View>
+            <Action label="Edit player" onPress={edit}/>
+            <Action label={score===null?'Try the skills check':'Skills check · '+score+'/12'} secondary onPress={()=>go('Activities')}/>
+            <Action label={'Switch players ('+profiles.players.length+')'} secondary onPress={()=>void leave()}/>
+            {profiles.players.length<8&&<Action label="+ Add player" secondary onPress={add}/>}
+            <Action label="Log out" secondary onPress={()=>void leave()}/>
+            <Pressable style={{padding:12}} onPress={deleteCurrentProfile}>
+              <Text style={{color:'#ad285a',textAlign:'center'}}>Remove current player</Text>
+            </Pressable>
           </View>
         )}
       </ScrollView>
@@ -294,9 +320,6 @@ function PlayerApp() {
 }
 function PrimaryButton({label, onPress}: {label: string; onPress: () => void}) {
   return <Pressable accessibilityRole="button" onPress={onPress} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{label}</Text></Pressable>;
-}
-function Placeholder({title, emoji, detail}: {title: string; emoji: string; detail: string}) {
-  return <View style={styles.panel}><Text style={styles.heroEmoji}>{emoji}</Text><Text style={styles.section}>{title}</Text><Text style={styles.body}>{detail}</Text></View>;
 }
 const styles = StyleSheet.create({
   root: {flex: 1, backgroundColor: '#f2efff'},
@@ -347,7 +370,7 @@ const styles = StyleSheet.create({
   tabTextActive: {color: colors.primaryDark},
   primaryButton: {backgroundColor: colors.primary, paddingVertical: 15, borderRadius: 13, alignItems: 'center', marginTop: 5},
   primaryButtonText: {color: '#FFFFFF', fontSize: 16, fontWeight: '800'},
-  profileOption: {borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12},
+  profileOption: {flexDirection:'row', alignItems:'center', borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12},
   profileSelected: {borderColor: colors.primary, backgroundColor: '#F1EBFF'},
   error: {color: '#B42318', fontSize: 13},
 });
