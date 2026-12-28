@@ -23,7 +23,7 @@ def find(label, tap=True):
         for node in tree.iter('node'):
             if label == 'Nickname' and node.get('class') != 'android.widget.EditText':
                 continue
-            if label in (node.get('text'),node.get('content-desc')):
+            if label == 'Nickname' or label in (node.get('text'),node.get('content-desc')):
                 if tap:
                     x,y,r,b = map(int,re.findall(r'\d+',node.get('bounds')))
                     shell('input','tap',(x+r)//2,(y+b)//2)
@@ -41,7 +41,7 @@ if b'mInputShown=true' in shell('dumpsys','input_method'):
     shell('input','keyevent','4')
 find('6–8 years')
 find('Start playing')
-find('Favorites',False)
+find('Home',False)
 capture('home')
 shell('input','swipe',500,1650,500,360,480)
 capture('catalog')
