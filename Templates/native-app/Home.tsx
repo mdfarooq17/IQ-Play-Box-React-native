@@ -1,5 +1,5 @@
-import React from 'react';
-import {Image,Pressable,ScrollView,StyleSheet as S,Text,TextInput,useWindowDimensions,View} from 'react-native';
+import React, {useRef,useState} from 'react';
+import {Image,Modal,Pressable,ScrollView,StyleSheet as S,Text,TextInput,useWindowDimensions,View} from 'react-native';
 import {icons} from './symbols';
 import {filterPreviewGames,gameCategories,previewGames} from './catalog';
 import type {GamePreview, FilterCategory} from './catalog';
@@ -42,29 +42,33 @@ export function Dock({go,tab}:Nav & {tab:Tab}) {
 }
 const tones:Record<string,string>={All:'#7346eb',Brain:'#ae386d',Word:'#077f77',Strategy:'#176891',Adventure:'#27765e',Puzzle:'#664798',Racing:'#a14314',Arcade:'#235abb'};
 type Props = {
-  wallet:Wallet; saved:string[]; toggle:(id:string)=>void; open:(g:GamePreview)=>void;
+  wallet:Wallet; saved:string[]; toggle:(id:string)=>void; open:(g:GamePreview)=>void; play:(g:GamePreview)=>void;
   searching:boolean; close:()=>void; query:string; setQuery:(q:string)=>void;
   category:FilterCategory; select:(c:FilterCategory)=>void;
 } & Nav;
-export function Home({wallet,saved,toggle,open,searching,close,query,setQuery,category,select,go}:Props) {
+export function Home({wallet,saved,toggle,open,play,searching,close,query,setQuery,category,select,go}:Props) {
   const {width}=useWindowDimensions();
+  const [details,setDetails]=useState<GamePreview|null>(null);
+  const longPressed=useRef(false);
   const col=width>=720?4:2;
   const gridWidth=Math.floor((width-32-(col-1)*12)/col);
   const games=filterPreviewGames(category,query);
   const favorites=saved.map(id=>previewGames.find(g=>g.id===id)).filter((g):g is GamePreview=>!!g);
   const picks=[...previewGames.filter(g=>g.available),...previewGames.filter(g=>!g.available).slice(0,4)];
   function card(g:GamePreview,small=false) {
-    const fav=saved.includes(g.id);
     const color=tones[g.category];
     const badge=g.available?'Free':owns(wallet,g)?'Unlocked':String(priceFor(wallet,g));
-    const cardWidth=small?Math.max(142,Math.min(188,Math.floor(width*.36))):gridWidth;
-    return <View key={g.id} style={[s.card,{width:cardWidth}]}>
-      <Pressable onPress={()=>open(g)} accessibilityRole="button" accessibilityLabel={g.title+(g.available?' play free':' preview')}>
+    const cardWidth=small?Math.max(106,Math.min(158,Math.floor(width*.31))):gridWidth;
+    return <View key={g.id} style={[s.card,small&&s.compact,{width:cardWidth}]}>
+      <Pressable onPressIn={()=>{longPressed.current=false}} onLongPress={()=>{longPressed.current=true;setDetails(g)}}
+        onPress={()=>{if(!longPressed.current)open(g)}} accessibilityRole="button" accessibilityLabel={g.title+(g.available?' play free':' preview')}
+        accessibilityHint="Open game. Game details and favorites also available."
+        accessibilityActions={[{name:'details',label:'Game details'}]} onAccessibilityAction={event=>{if(event.nativeEvent.actionName==='details')setDetails(g)}}>
         <View>
           <Image source={g.cover} resizeMode="cover" style={{width:cardWidth,height:Math.round(cardWidth/1.42)}}/>
-          {!g.available&&<Text style={{position:'absolute',right:6,bottom:5,fontSize:10,color:'white',backgroundColor:'#281538db',paddingHorizontal:6,borderRadius:7}}>Preview</Text>}
+          {!small&&!g.available&&<Text style={{position:'absolute',right:6,bottom:5,fontSize:10,color:'white',backgroundColor:'#281538db',paddingHorizontal:6,borderRadius:7}}>Preview</Text>}
         </View>
-        <View style={[s.badge,g.available&&{backgroundColor:'#007f70'}]}>
+        {!small&&<><View style={[s.badge,g.available&&{backgroundColor:'#007f70'}]}>
           <Icon name={g.available?'play':'lock'} size={13} color="white"/>
           {!g.available&&!owns(wallet,g)&&<Image source={diamond} style={{width:14,height:14}}/>}
           <Text style={{fontSize:10,color:'white'}}>{badge}</Text>
@@ -74,11 +78,7 @@ export function Home({wallet,saved,toggle,open,searching,close,query,setQuery,ca
           <View style={[s.pill,{backgroundColor:color+'16'}]}>
             <Icon name={g.category} color={color} size={13}/><Text style={{color,fontSize:11}}>{g.category}</Text>
           </View>
-        </View>
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityState={{selected:fav}} accessibilityLabel={(fav?'Unsave ':'Save ')+g.title}
-        onPress={()=>toggle(g.id)} style={s.heart} hitSlop={8}>
-        <Icon name="heart" color={fav?'#fb3876':'#827695'} size={16} filled={fav}/>
+        </View></>}
       </Pressable>
     </View>;
   }
@@ -99,17 +99,15 @@ export function Home({wallet,saved,toggle,open,searching,close,query,setQuery,ca
         <View style={s.search}><Text style={{color:'white',fontSize:17}}>{wallet.history.find(e=>e.source===activityKey())?.delta??0}</Text><Text style={{fontSize:10,color:'white'}}>Today</Text></View>
         <Icon name="arrow" color="white"/>
       </Pressable>
-      <View style={s.heading}><Image source={require('./art/heart.png')} style={s.navArt}/><Text style={s.title}>Favorites</Text></View>
-      {favorites.length?row(favorites):<View style={s.empty}><Icon name="heart" size={16} color="#897f9c"/><Text style={{color:'#686378'}}>Tap a heart to save a game</Text></View>}
+      {favorites.length>0&&<><View style={s.heading}><Image source={require('./art/heart.png')} style={s.navArt}/><Text style={s.title}>Favorites</Text></View>
+      {row(favorites)}</>}
       <View style={s.heading}><Icon name="play"/><Text style={s.title}>Start playing</Text></View>
       {row(picks)}
     </>}
     <View style={s.heading}><Text style={s.title}>Categories</Text></View>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:14,paddingHorizontal:3,paddingBottom:5}}>
-      {gameCategories.map(c=><Pressable key={c} onPress={()=>select(c)} accessibilityState={{selected:c===category}} style={{alignItems:'center',gap:5}}>
-        <View style={[s.category,c===category&&{backgroundColor:'#8051ef'}]}>
-          <Icon name={c==='All'?'game':c} size={25} color={c===category?'white':tones[c]}/>
-        </View><Text style={{fontSize:12,color:c===category?'#6225c3':'#655f75'}}>{c}</Text>
+      {gameCategories.map(c=><Pressable key={c} onPress={()=>select(c)} accessibilityState={{selected:c===category}} accessibilityRole="button" accessibilityLabel={c} style={[s.category,c===category&&{backgroundColor:'#8051ef'}]}>
+        <Icon name={c==='All'?'game':c} size={20} color={c===category?'white':tones[c]}/><Text numberOfLines={1} style={{fontSize:13,color:c===category?'white':'#655f75'}}>{c}</Text>
       </Pressable>)}
     </ScrollView>
     <View style={s.heading}><Icon name="game"/><Text style={s.title}>{category==='All'?'All games':category}</Text>
@@ -118,6 +116,27 @@ export function Home({wallet,saved,toggle,open,searching,close,query,setQuery,ca
       {games.map(g=>card(g))}
       {!games.length&&<Text style={{color:'#756c86'}}>No matches. Try another category or search.</Text>}
     </View>
+    <Modal visible={details!==null} transparent animationType="slide" onRequestClose={()=>setDetails(null)}>
+      <View style={s.modalRoot}>
+        <Pressable accessibilityLabel="Dismiss game details" style={S.absoluteFillObject} onPress={()=>setDetails(null)}/>
+        {details&&<View accessibilityViewIsModal style={s.sheet}>
+          <ScrollView contentContainerStyle={s.sheetContent} keyboardShouldPersistTaps="handled">
+          <View style={s.handle}/>
+          <Image source={details.cover} resizeMode="cover" style={s.sheetArt}/>
+          <Text style={s.sheetTitle}>{details.title}</Text>
+          <View style={s.sheetMeta}><Text style={s.sheetCategory}>{details.category}</Text><Text style={s.sheetCategory}>{details.available?'Free':`${priceFor(wallet,details)} test diamonds`}</Text></View>
+          <Text style={s.sheetDescription}>{details.subtitle}</Text>
+          <Pressable accessibilityRole="button" accessibilityState={{selected:saved.includes(details.id)}} onPress={()=>toggle(details.id)} style={s.sheetSecondary}>
+            <Icon name="heart" filled={saved.includes(details.id)} color="#a13b72"/><Text style={s.sheetSecondaryText}>{saved.includes(details.id)?'Remove from favorites':'Add to favorites'}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={()=>{const game=details;setDetails(null);game.available?play(game):open(game)}} style={s.sheetPrimary}>
+            <Text style={s.sheetPrimaryText}>{details.available?'Play free':'View preview'}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={()=>setDetails(null)} style={s.sheetSecondary}><Text style={s.sheetSecondaryText}>Close</Text></Pressable>
+          </ScrollView>
+        </View>}
+      </View>
+    </Modal>
   </>;
 }
 const s=S.create({
@@ -135,6 +154,20 @@ const s=S.create({
   badge:{backgroundColor:'#281538e6',position:'absolute',top:8,left:6,paddingVertical:5,paddingHorizontal:6,alignItems:'center',flexDirection:'row',gap:2,borderRadius:15},
   heart:{position:'absolute',right:7,top:7,width:28,height:28,borderRadius:16,backgroundColor:'#ffffffef',alignItems:'center',justifyContent:'center'},
   pill:{flexDirection:'row',alignItems:'center',alignSelf:'flex-start',gap:4,borderRadius:14,paddingHorizontal:8,paddingVertical:4},
-  category:{backgroundColor:'white',alignItems:'center',justifyContent:'center',width:55,height:55,borderRadius:19,elevation:3},
+  compact:{borderBottomWidth:0,borderRadius:15},
+  category:{backgroundColor:'white',alignItems:'center',justifyContent:'center',flexDirection:'row',gap:6,minHeight:44,paddingHorizontal:12,borderRadius:14,elevation:3},
+  modalRoot:{flex:1,backgroundColor:'#1a122f99',justifyContent:'flex-end'},
+  sheet:{maxHeight:'92%',backgroundColor:'white',borderTopLeftRadius:28,borderTopRightRadius:28},
+  sheetContent:{padding:20,paddingBottom:30,gap:10},
+  handle:{width:44,height:5,borderRadius:3,backgroundColor:'#d8cde8',alignSelf:'center',marginBottom:4},
+  sheetArt:{width:'100%',aspectRatio:1.55,maxHeight:220,borderRadius:16},
+  sheetTitle:{fontSize:26,fontWeight:'700',color:'#211c33'},
+  sheetDescription:{fontSize:15,color:'#625e71',lineHeight:22},
+  sheetMeta:{flexDirection:'row',gap:8,flexWrap:'wrap'},
+  sheetCategory:{backgroundColor:'#eee8fa',color:'#553586',borderRadius:12,paddingHorizontal:10,paddingVertical:5,fontSize:13},
+  sheetPrimary:{minHeight:46,backgroundColor:'#7346eb',borderRadius:13,alignItems:'center',justifyContent:'center'},
+  sheetPrimaryText:{fontWeight:'700',color:'white',fontSize:16},
+  sheetSecondary:{minHeight:44,borderWidth:1,borderColor:'#ded9f4',borderRadius:13,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8},
+  sheetSecondaryText:{color:'#553586',fontSize:15,fontWeight:'600'},
   input:{backgroundColor:'white',flexDirection:'row',gap:8,alignItems:'center',paddingHorizontal:14,minHeight:52,borderRadius:16},
 });

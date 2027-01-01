@@ -30,21 +30,30 @@ def board_pixel():
     if fmt==5: rgb=rgb[::-1]
     return x,y,rgb
 
-def find(label, tap=True):
+def dump():
+    shell('uiautomator','dump','/sdcard/ui.xml')
+    return list(ET.fromstring(shell('cat','/sdcard/ui.xml')).iter('node'))
+
+def absent(label):
+    for node in dump():
+        assert label not in (node.get('text'),node.get('content-desc')), ('unexpected visible entry',label)
+
+def find(label, tap=True, hold=False):
     for _ in range(6):
         time.sleep(1)
-        shell('uiautomator','dump','/sdcard/ui.xml')
-        tree = ET.fromstring(shell('cat','/sdcard/ui.xml'))
-        for node in tree.iter('node'):
+        tree = dump()
+        for node in tree:
             if label == 'Nickname' and node.get('class') != 'android.widget.EditText':
                 continue
             if label == 'Nickname' or label in (node.get('text'),node.get('content-desc')):
                 if tap:
                     x,y,r,b = map(int,re.findall(r'\d+',node.get('bounds')))
-                    shell('input','tap',(x+r)//2,(y+b)//2)
-                return
+                    cx,cy=(x+r)//2,(y+b)//2
+                    if hold: shell('input','swipe',cx,cy,cx,cy,750)
+                    else: shell('input','tap',cx,cy)
+                return node.get('bounds')
     capture('failed')
-    raise RuntimeError((label,[(n.get('text'),n.get('content-desc')) for n in tree.iter('node')]))
+    raise RuntimeError((label,[(n.get('text'),n.get('content-desc')) for n in tree]))
 
 shell('am','start','-W','-n','com.skyfartechdigital.iqplaybox/.MainActivity')
 time.sleep(4)
@@ -57,12 +66,24 @@ if b'mInputShown=true' in shell('dumpsys','input_method'):
 find('6–8 years')
 find('Start playing')
 find('Home',False)
+find('14 games',False)
+absent('Favorites')
+absent('Glow Grid play free')
 capture('home')
-find('Glow Grid play free')
-capture('details')
-shell('input','keyevent','4')
-find('Home',False)
+find('Arrow Escape play free',hold=True)
+find('Add to favorites')
+find('Remove from favorites',False)
+capture('game-details-sheet')
+find('Close')
+find('Favorites',False)
+capture('favorite-added')
+find('Arrow Escape play free',hold=True)
+find('Remove from favorites')
+find('Add to favorites',False)
+find('Close')
+absent('Favorites')
 find('Arrow Escape play free')
+capture('details')
 find('Play free')
 find('Continue')
 find('LEVEL 1',False)
@@ -84,6 +105,18 @@ find('‹ Exit')
 find('Play free',False)
 shell('input','keyevent','4')
 find('Home',False)
+# Reflow at narrower phone and tablet logical viewports, then restore the
+# emulator defaults for the established shell smoke tests.
+for size,density,label in [('720x1280','360','small-phone'),('1080x1920','240','tablet')]:
+    shell('wm','size',size);shell('wm','density',density)
+    time.sleep(3)
+    find('14 games',False)
+    absent('Favorites');absent('Glow Grid play free')
+    capture('catalog-'+label)
+    find('Brain')
+    find('Arrow Escape play free',False)
+    find('All')
+shell('wm','size','reset');shell('wm','density','reset');time.sleep(3)
 shell('input','swipe',500,1650,500,360,480)
 capture('catalog')
 find('Activities')
