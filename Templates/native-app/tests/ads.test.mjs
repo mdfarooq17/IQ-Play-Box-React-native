@@ -129,3 +129,16 @@ test('default offline adapter never reports ready or grants rewards',async()=>{
   assert.equal((await service.show(reward('n'),{hint:2})).status,'skipped');
   assert.equal(f.claims.length,0);
 });
+
+test('rewarded offer works after explicit pause, never during live play',async()=>{
+  const f=fixture();await activated(f,{screen:'playing'});
+  assert.equal((await f.service.show(reward('live'),{hint:2})).status,'skipped');
+  f.service.updateContext({...adult,screen:'paused'});
+  assert.equal((await f.service.show(inter('forced'))).status,'skipped');
+  assert.equal((await f.service.show(reward('paused'),{hint:2})).status,'rewarded');
+});
+test('provider readiness failure is a safe skip, not a gameplay exception',async()=>{
+  const f=fixture();await activated(f); f.adapter.ready=()=>{throw Error('broken adapter');};
+  assert.equal((await f.service.show(inter('x'))).reason,'not-ready');
+  assert.equal(f.service.showBanner(banner),false);
+});

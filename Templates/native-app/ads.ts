@@ -42,7 +42,7 @@ export type AdContext = {
   developerPreview: boolean;
   online: boolean;
   foreground: boolean;
-  screen: 'loading' | 'home' | 'details' | 'result' | 'playing' | 'other';
+  screen: 'loading' | 'home' | 'details' | 'result' | 'playing' | 'paused' | 'other';
   activePlayMs: number;
   sessionsCompleted: number;
   backgroundMs: number;
@@ -137,7 +137,7 @@ export function decideFullscreen(
     const cap=caps[opportunity.reward];
     if (!Number.isInteger(cap) || cap===undefined || cap<1 || cap>5 ||
         !['rewarded','rewardedInterstitial'].includes(opportunity.format) || !opportunity.optIn || !opportunity.offerDescribed || !opportunity.canDecline ||
-        !['result','details'].includes(context.screen) || !nonEmpty(context.profileId) ||
+        !['result','details','paused'].includes(context.screen) || !nonEmpty(context.profileId) ||
         !nonEmpty(context.gameId) || !nonEmpty(context.levelId)) return {reason:'invalid-opt-in-or-cap'};
     return {format:opportunity.format,claim:{
       profileId:context.profileId,gameId:context.gameId,levelId:context.levelId,sessionId:context.sessionId,
@@ -165,6 +165,7 @@ export class AdService {
   private now():number {return (this.options.clock??(()=>globalThis.performance?.now()??Date.now()))();}
   private enabled():boolean {return this.options.enabled===true && this.options.adapter.testOnly===true;}
   private usable():boolean {return eligible(this.context,this.enabled());}
+  private ready(format:Format):boolean {try{return this.options.adapter.ready(format);}catch{return false;}}
   /** Host calls on profile switch, foreground/background, connectivity and screen change. */
   updateContext(next:AdContext):void {
     const previous=this.context;
@@ -204,7 +205,7 @@ export class AdService {
   }
   showBanner(slot:BannerSlot):boolean {
     if (this.banner||this.inFlight||!this.loaded||!['anchoredBanner','inlineBanner','fixedBanner','native','nativeVideo'].includes(slot.format)||!canShowBanner(this.context,slot,this.enabled())||
-        !this.options.adapter.ready(slot.format)) return false;
+        !this.ready(slot.format)) return false;
     try {
       this.banner=this.options.adapter.mountBanner(slot,TEST_AD_UNIT_IDS[this.options.platform][slot.format]);
       return true;
@@ -222,7 +223,7 @@ export class AdService {
     if (this.inFlight) return skip('busy');
     let decision=decideFullscreen(this.context,opportunity,this.now(),this.lastClosed,this.enabled(),caps);
     if ('reason' in decision) return skip(decision.reason);
-    if (!this.loaded || !this.options.adapter.ready(decision.format)) return skip('not-ready');
+    if (!this.loaded || !this.ready(decision.format)) return skip('not-ready');
     const epoch=this.generation;
     const initialContext=this.context;
     this.inFlight=true;
@@ -234,7 +235,7 @@ export class AdService {
           initialContext.screen!==this.context.screen || initialContext.sessionId!==this.context.sessionId) return skip('stale-context');
       decision=decideFullscreen(this.context,opportunity,this.now(),this.lastClosed,this.enabled(),caps);
       if ('reason' in decision) return skip(decision.reason);
-      if (!this.loaded || !this.options.adapter.ready(decision.format)) return skip('not-ready');
+      if (!this.loaded || !this.ready(decision.format)) return skip('not-ready');
       this.hideBanner();
       attempted=true;
       const outcome=await this.options.adapter.showFullscreen(

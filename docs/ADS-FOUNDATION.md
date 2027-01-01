@@ -18,7 +18,7 @@ Game (local HTML/JS; no ad unit ID)
 | Format | Implementation policy / placement |
 |---|---|
 | Interstitial | Test developer preview only. Level completion or game over in result view, after 120 seconds of active play, and at least 120 seconds since any attempted fullscreen was dismissed/failed. |
-| Rewarded / rewarded interstitial | Transparent opt-in + decline and clear reward before viewing; eligible result/details only. Same cooldown after a previous fullscreen. Cap per game/level/reward/profile is supplied by a trusted host. Only the verified SDK earned event permits a durable, single claim. Dismissal or failure never awards. |
+| Rewarded / rewarded interstitial | Transparent opt-in + decline and clear reward before viewing; eligible result/details/explicitly paused reward offer only. Same cooldown after a previous fullscreen. Cap per game/level/reward/profile is supplied by a trusted host. Only the verified SDK earned event permits a durable, single claim. Dismissal or failure never awards. |
 | Anchored / inline adaptive or fixed banner, native and native video | Format support in central ID map and adapter contract. One clearly labeled, reserved, away-from-controls slot only in home/details/result; not in gameplay. Hidden on transition, background and fullscreen. Native layout and labeling must be verified. |
 | App-open | **Not eligible for apps complying with Google Play Families policy.** Test IDs are listed for completeness only, excluded from preload, denied on every request. Never display on startup. |
 
