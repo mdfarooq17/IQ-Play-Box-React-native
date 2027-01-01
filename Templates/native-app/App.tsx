@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import {colors, spacing} from './src/theme';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
-import {Header,Dock,Home} from './src/Home';
+import {Header,Dock,Home,Icon} from './src/Home';
 import {Avatar,PlayerForm,Splash,Picker,Activities,Action} from './src/Family';
 import {favorites,markFavorite} from './src/favorites';
 import {FREE_PLAY_TEST_MODE,previewGames} from './src/catalog';
@@ -236,7 +236,7 @@ function PlayerApp() {
       <ScrollView key={selectedGame?.id ?? (searching?'search':tab)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {selectedGame ? (
           <>
-            <Pressable accessibilityRole="button" onPress={() => setSelectedGame(null)}><Text style={styles.back}>‹ Back to games</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Back to games" onPress={() => setSelectedGame(null)} style={styles.backRow}><Icon name="back" size={24}/><Text style={styles.back}>Back to games</Text></Pressable>
             <View style={styles.hero}><View style={{width:'100%',aspectRatio:1.42,marginBottom:14}}>
               <Image source={selectedGame.cover} resizeMode="cover" style={{width:'100%',height:'100%',borderRadius:16}}/>
             </View><Text style={styles.heroTitle}>{selectedGame.title}</Text><Text style={styles.heroSubtitle}>{selectedGame.subtitle}</Text></View>
@@ -253,7 +253,7 @@ function PlayerApp() {
                 <Text style={styles.label}>Test unlock saved</Text>
               ) : (
                 <>
-                  <Text style={styles.body}>Price · 💎 {priceFor(wallet, selectedGame)} test diamonds</Text>
+                  <View style={styles.currencyRow}><Image source={require('./src/art/diamond.png')} style={styles.currencyIcon} accessible={false}/><Text style={styles.body}>Price · {priceFor(wallet, selectedGame)} test diamonds</Text></View>
                   {wallet.balance >= priceFor(wallet, selectedGame) ? (
                     <PrimaryButton label="Try unlocking" onPress={() => confirmTrial(selectedGame)} />
                   ) : (
@@ -282,7 +282,7 @@ function PlayerApp() {
         ) : tab === 'Diamonds' ? (
           <View style={styles.panel}>
             <Text style={styles.label}>{playerName} · Wallet preview</Text>
-            <Text style={styles.section}>💎 {wallet.balance} test diamonds</Text>
+            <View style={styles.currencyRow}><Image source={require('./src/art/diamond.png')} style={styles.currencyIcon} accessible={false}/><Text style={styles.section}>{wallet.balance} test diamonds</Text></View>
             <Text style={styles.body}>Test unlocks stay on this device. They won’t carry over to playable games or affect your email reward.</Text>
             {!wallet.history.some(entry => entry.source === 'trial') && <PrimaryButton label="Get 30 test diamonds" onPress={() => {
               if (profiles.activeId) { void updateTrial(profiles.activeId); }
@@ -295,7 +295,7 @@ function PlayerApp() {
                   <Text style={styles.cardTitle}>{entry.game ? previewGames.find(g => g.id === entry.game)?.title ?? entry.game : entry.source==='trial'?'Trial credit':'Skills check'}</Text>
                   <Text style={styles.small}>{new Date(entry.time).toLocaleString()}</Text>
                 </View>
-                <Text style={styles.label}>{entry.delta > 0 ? '+' : ''}{entry.delta} 💎</Text>
+                <View style={styles.currencyRow}><Text style={styles.label}>{entry.delta > 0 ? '+' : ''}{entry.delta}</Text><Image source={require('./src/art/diamond.png')} style={styles.currencyIcon} accessible={false}/></View>
               </View>
             ))}
           </View>
@@ -338,7 +338,10 @@ const styles = StyleSheet.create({
   cardTitle: {fontSize: 17, fontWeight: '800', color: colors.ink},
   panel: {backgroundColor: colors.surface, borderRadius: 20, padding: spacing.xl, gap: 12},
   body: {fontSize: 15, lineHeight: 23, color: colors.muted},
-  back: {color: colors.primary, fontWeight: '800', marginBottom: 20},
+  back: {color: colors.primary, fontWeight: '800'},
+  backRow:{flexDirection:'row',alignItems:'center',gap:6,minHeight:44,marginBottom:10},
+  currencyRow:{flexDirection:'row',alignItems:'center',gap:6},
+  currencyIcon:{width:22,height:22},
   primaryButton: {backgroundColor: colors.primary, paddingVertical: 15, borderRadius: 13, alignItems: 'center', marginTop: 5},
   primaryButtonText: {color: '#FFFFFF', fontSize: 16, fontWeight: '800'},
   profileOption: {flexDirection:'row', alignItems:'center', borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12},
