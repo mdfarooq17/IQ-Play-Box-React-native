@@ -1,4 +1,7 @@
 import {listings} from './listings';
+// Temporary all-free QA policy. Future time-based diamond entitlement must be implemented
+// by the host before this flag can be switched off; manifest defaultPrice is preserved.
+export const FREE_PLAY_TEST_MODE = true;
 export const gameCategories = ['All','Puzzle','Brain','Word','Strategy','Adventure','Racing','Arcade'] as const;
 export type FilterCategory = typeof gameCategories[number];
 export type GameCategory = Exclude<FilterCategory,'All'>;

@@ -1,0 +1,26 @@
+name: Ads foundation policy tests
+on:
+  pull_request:
+    paths:
+      - 'Templates/native-app/ads.ts'
+      - 'Templates/native-app/tests/ads.test.mjs'
+      - '.github/workflows/ads-foundation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'Templates/native-app/ads.ts'
+      - 'Templates/native-app/tests/ads.test.mjs'
+      - '.github/workflows/ads-foundation.yml'
+permissions:
+  contents: read
+jobs:
+  policy-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test policy and fake adapter without SDK or ad requests
+        run: node --experimental-strip-types --test Templates/native-app/tests/ads.test.mjs

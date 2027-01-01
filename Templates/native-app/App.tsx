@@ -8,7 +8,7 @@ import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {Header,Dock,Home} from './src/Home';
 import {Avatar,PlayerForm,Splash,Picker,Activities,Action} from './src/Family';
 import {favorites,markFavorite} from './src/favorites';
-import {previewGames} from './src/catalog';
+import {FREE_PLAY_TEST_MODE,previewGames} from './src/catalog';
 import type {FilterCategory, GamePreview} from './src/catalog';
 import {addProfile, removeProfile, renameProfile, selectProfile} from './src/profiles';
 import type {PlayerProfiles} from './src/profiles';
@@ -208,8 +208,8 @@ function PlayerApp() {
     ]);
   }
 
-  if (playing && profiles.activeId && selectedGame?.id === 'glow-grid') {
-    return <GameHost owner={profiles.activeId} db={getDatabase()} onExit={() => setPlaying(false)} />;
+  if (playing && profiles.activeId && selectedGame?.available && FREE_PLAY_TEST_MODE) {
+    return <GameHost game={selectedGame} owner={profiles.activeId} db={getDatabase()} onExit={() => setPlaying(false)} />;
   }
 
   function edit() {setProfileError('');setProfileFormMode('edit');}
@@ -244,7 +244,7 @@ function PlayerApp() {
               <Text style={styles.cardTitle}>Game details</Text>
               <Text style={styles.body}>Category: {selectedGame.category}</Text>
               {selectedGame.available ? (
-                <PrimaryButton label="Play free" onPress={() => setPlaying(true)} />
+                FREE_PLAY_TEST_MODE ? <PrimaryButton label="Play free" onPress={() => setPlaying(true)} /> : <Text style={styles.small}>Timed access is not enabled yet.</Text>
               ) : (
               <>
               <Text style={styles.small}>Wallet preview only. Gameplay is coming later.</Text>

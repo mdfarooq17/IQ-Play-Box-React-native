@@ -2,9 +2,13 @@
   "id": "arrow-escape",
   "name": "Arrow Escape",
   "category": "brain",
-  "subtitle": "Solve arrow challenges",
+  "subtitle": "30 offline arrow puzzles",
   "order": 9,
-  "status": "preview",
+  "status": "playable",
   "defaultPrice": 15,
-  "cover": "assets/cover.webp"
+  "cover": "assets/cover.webp",
+  "version": "3.0.0",
+  "engine": "html5",
+  "orientation": "any",
+  "protocol": "iqplaybox-game/1"
 }

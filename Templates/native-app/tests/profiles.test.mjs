@@ -282,3 +282,28 @@ test('skills credit once per player per local day, practice updates latest score
   await saveProfiles(db,removeProfile(await loadProfiles(db),'b'));
   assert.equal(await lastScore(db),10);
 });
+
+test('Arrow Escape checkpoints and test rewards are scoped and validated',async t=>{
+  const db=await setup(t);
+  const session={sessionId:'arrow-one',gameId:'arrow-escape',protocol:'iqplaybox-game/1',count:30};
+  const recv=receiver(session);
+  assert.equal(recv(JSON.stringify({...session,type:'GAME_READY',messageId:'1'})),'ready');
+  const state={unlocked:3,stars:[3,2,...Array(28).fill(0)],screen:'game',level:3,removed:[1,3],life:2,hints:0,restarts:1,vibrate:true};
+  for(const payload of [{...state,unlocked:31},{...state,removed:[1,1]},{...state,stars:[9]},{...state,diamondCredit:50}]){
+    assert.equal(recv(JSON.stringify({...session,type:'CHECKPOINT_SAVE',messageId:'2',payload})),null);
+  }
+  assert.deepEqual(recv(JSON.stringify({...session,type:'CHECKPOINT_SAVE',messageId:'2',payload:state})),state);
+  assert.equal(recv(JSON.stringify({...session,type:'TEST_REWARD_REQUEST',messageId:'3',payload:{reason:'wallet'}})),null);
+  assert.deepEqual(recv(JSON.stringify({...session,type:'TEST_REWARD_REQUEST',messageId:'3',payload:{reason:'hint'}})),{kind:'test-reward',reason:'hint'});
+  await restoreGame(db,'arrow-escape',30);
+  await saveGame(db,'a','arrow-escape',state);
+  const glow={level:0,score:0,bits:40,moves:1};
+  await saveGame(db,'a','glow-grid',glow);
+  db.reopen();
+  assert.deepEqual(await restoreGame(db,'arrow-escape',30),state);
+  assert.deepEqual(await restoreGame(db,'glow-grid',12),glow);
+  await saveProfiles(db,selectProfile(await loadProfiles(db),'b'));
+  assert.equal(await restoreGame(db,'arrow-escape',30),null);
+  await saveProfiles(db,selectProfile(await loadProfiles(db),'a'));
+  assert.deepEqual(await restoreGame(db,'arrow-escape',30),state);
+});

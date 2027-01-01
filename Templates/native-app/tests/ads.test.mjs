@@ -34,8 +34,8 @@ test('official sample IDs; app-open IDs are retained but not preloaded',async()=
   assert.equal('appOpen' in f.calls.find(e=>e[0]==='prepare')[1],false);
   assert.ok(Object.values(f.calls.find(e=>e[0]==='prepare')[1]).every(x=>x.startsWith('ca-app-pub-3940256099942544/')));
 });
-test('disabled, child, unknown, offline, unverified parent and background never initialize',async()=>{
-  for(const [extra,enabled] of [[{},false],[{audience:'child'},true],[{audience:'unknown'},true],
+test('disabled, child, protected teen, unknown, offline, unverified parent and background never initialize',async()=>{
+  for(const [extra,enabled] of [[{},false],[{audience:'child'},true],[{audience:'teen-under-consent'},true],[{audience:'unknown'},true],
     [{online:false},true],[{parentVerified:false},true],[{developerPreview:false},true],[{foreground:false},true]]){
     const f=fixture({enabled}); f.service.updateContext({...adult,...extra});
     assert.equal(await f.service.prepare(),false);
@@ -141,4 +141,18 @@ test('provider readiness failure is a safe skip, not a gameplay exception',async
   const f=fixture();await activated(f); f.adapter.ready=()=>{throw Error('broken adapter');};
   assert.equal((await f.service.show(inter('x'))).reason,'not-ready');
   assert.equal(f.service.showBanner(banner),false);
+});
+
+test('protective teen/under-consent and unknown profile transitions revoke an adult preview',async()=>{
+  for(const audience of ['teen-under-consent','child','unknown']){
+    const f=fixture();await activated(f,{screen:'home'});
+    assert.equal(f.service.showBanner(banner),true);
+    f.service.updateContext({...adult,audience,screen:'home'});
+    assert.ok(f.calls.some(e=>e[0]==='unmount'));
+    assert.equal(await f.service.prepare(),false);
+    assert.equal(f.service.showBanner(banner),false);
+    f.service.updateContext({...adult,audience,screen:'result'});
+    assert.equal((await f.service.show(reward('protected'),{hint:2})).status,'skipped');
+    assert.equal(showCount(f),0);assert.equal(prepareCount(f),1);
+  }
 });

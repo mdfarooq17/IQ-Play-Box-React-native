@@ -37,7 +37,8 @@ export const FULLSCREEN_COOLDOWN_MS = 120_000;
 export type RewardKind = 'hint' | 'life' | 'time' | 'restart';
 /** Snapshot from trusted native host; never deserialize this from the game WebView. */
 export type AdContext = {
-  audience: 'adult' | 'child' | 'unknown';
+  /** Trusted age/consent classification; never infer adult eligibility from a game message or age alone. */
+  audience: 'adult' | 'child' | 'teen-under-consent' | 'unknown';
   parentVerified: boolean;
   developerPreview: boolean;
   online: boolean;
@@ -116,7 +117,7 @@ export function decideFullscreen(
   context:AdContext, opportunity:FullscreenOpportunity, now:number, lastClosed:number|null,
   enabled:boolean, caps:RewardCaps,
 ):Decision {
-  if (!eligible(context,enabled)) return {reason:'disabled/offline/child-or-unknown'};
+  if (!eligible(context,enabled)) return {reason:'disabled/offline/protected-or-unknown'};
   if (!nonEmpty(opportunity.eventId) || !validDuration(now)) return {reason:'invalid-event'};
   if (lastClosed!==null && (!validDuration(lastClosed)||now-lastClosed<FULLSCREEN_COOLDOWN_MS)) {
     return {reason:'cooldown'};
