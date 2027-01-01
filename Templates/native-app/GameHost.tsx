@@ -3,6 +3,7 @@ import {ActivityIndicator,Alert,AppState,BackHandler,Image,Pressable,StyleSheet,
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {WebView} from 'react-native-webview';
 import {bundles} from './gameBundle';
+import {icons} from './symbols';
 import {receiver,restoreGame,saveGame} from './gameStore';
 import type {ProfileDatabase} from './profileStore';
 import type {GamePreview} from './catalog';
@@ -90,10 +91,10 @@ function SessionHost({game,owner,db,onExit,bundle}:Props&{bundle:Bundle}) {
     <SafeAreaProvider style={styles.root}>
       <SafeAreaView style={styles.root}>
         <View style={styles.bar}>
-          <Pressable accessibilityRole="button" onPress={exit} style={styles.button}><Text style={styles.text}>‹ Exit</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="‹ Exit" onPress={exit} style={styles.button}><Image source={icons.back} style={styles.controlIcon} accessible={false}/><Text style={styles.text}>Exit</Text></Pressable>
           <Text style={styles.title}>{bundle.manifest.name}</Text>
           <Pressable accessibilityRole="button" disabled={!ready || !minSplash || failed} onPress={() => setPaused(!paused)} style={styles.button}>
-            <Text style={styles.text}>{paused ? 'Resume' : 'Pause'}</Text>
+            <Image source={paused?icons.play:icons.pause} style={styles.controlIcon} accessible={false}/><Text style={styles.text}>{paused ? 'Resume' : 'Pause'}</Text>
           </Pressable>
         </View>
         <View style={styles.root}>
@@ -122,7 +123,8 @@ function SessionHost({game,owner,db,onExit,bundle}:Props&{bundle:Bundle}) {
 const styles = StyleSheet.create({
   root:{flex:1,backgroundColor:'#151332'},
   bar:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
-  button:{padding:14},
+  button:{paddingVertical:14,paddingHorizontal:9,flexDirection:'row',alignItems:'center',gap:4},
+  controlIcon:{width:21,height:21},
   text:{color:'white',fontSize:16,fontWeight:'700',textAlign:'center'},
   title:{color:'white',fontSize:17,fontWeight:'800',textAlign:'center',flexShrink:1},
   cover:{...StyleSheet.absoluteFill,backgroundColor:'#151332',alignItems:'center',justifyContent:'center',gap:20,padding:24},

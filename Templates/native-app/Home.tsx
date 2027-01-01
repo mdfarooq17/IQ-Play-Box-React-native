@@ -6,8 +6,8 @@ import type {GamePreview, FilterCategory} from './catalog';
 import {priceFor,owns,activityKey} from './wallet';
 import type {Wallet} from './wallet';
 
-function Icon({name,size=20,color='#7850d2',filled=false}:{name:string;size?:number;color?:string;filled?:boolean}) {
-  return <Image source={icons[filled?'liked':name.toLowerCase()]} style={{width:size,height:size,tintColor:color}}/>;
+export function Icon({name,size=24,filled=false}:{name:string;size?:number;filled?:boolean}) {
+  return <Image source={icons[filled?'liked':name.toLowerCase()]} resizeMode="contain" accessible={false} style={{width:size,height:size}}/>;
 }
 function Wash({warm=false}:{warm?:boolean}) {
   return <Image source={warm?require('./art/banner.png'):require('./art/header.png')}
@@ -25,7 +25,7 @@ export function Header({go,balance,search}:{balance:number;search:()=>void}&Nav)
     <Pressable onPress={()=>go('Diamonds')} accessibilityLabel="Test diamond balance" style={s.money}>
       <Image source={diamond} style={s.navArt}/><Text style={{fontSize:17,color:'#64320d',fontWeight:'700'}}>{balance}</Text>
     </Pressable>
-    <Pressable onPress={search} accessibilityLabel="Search games" style={s.search}><Icon name="search" color="white" size={23}/></Pressable>
+    <Pressable onPress={search} accessibilityLabel="Search games" style={s.search}><Icon name="search" size={26}/></Pressable>
   </View>;
 }
 const tabs = [
@@ -36,7 +36,7 @@ export function Dock({go,tab}:Nav & {tab:Tab}) {
   return <View style={s.dock}>{tabs.map(([key,label,image])=>
     <Pressable key={key} accessibilityRole="tab" accessibilityState={{selected:key===tab}}
       onPress={()=>go(key)} style={[s.tab,key===tab&&{backgroundColor:'#efe6ff'}]}>
-      {image ? <Image source={image} style={s.navArt} resizeMode="contain"/> : <Icon name="profile" size={24} color="#ab497c"/>}
+      {image ? <Image source={image} style={s.navArt} resizeMode="contain"/> : <Icon name="profile" size={26}/>}
       <Text numberOfLines={1} adjustsFontSizeToFit style={{fontSize:12,color:key===tab?'#5828b4':'#625e71'}}>{label}</Text>
     </Pressable>)}</View>;
 }
@@ -70,14 +70,14 @@ export function Home({wallet,saved,toggle,open,play,searching,close,query,setQue
           {!small&&!g.available&&<Text style={{position:'absolute',right:6,bottom:5,fontSize:10,color:'white',backgroundColor:'#281538db',paddingHorizontal:6,borderRadius:7}}>Preview</Text>}
         </View>
         {!small&&<><View style={[s.badge,g.available&&{backgroundColor:'#007f70'}]}>
-          <Icon name={g.available?'play':'lock'} size={13} color="white"/>
+          <Icon name={g.available?'play':'lock'} size={16}/>
           {!g.available&&!owns(wallet,g)&&<Image source={diamond} style={{width:14,height:14}}/>}
           <Text style={{fontSize:10,color:'white'}}>{badge}</Text>
         </View>
         <View style={{paddingHorizontal:10,paddingVertical:9,gap:6}}>
           <Text adjustsFontSizeToFit numberOfLines={1} style={{fontSize:small?14:15,color:'#221c32',fontWeight:'500'}}>{g.title}</Text>
           <View style={[s.pill,{backgroundColor:color+'16'}]}>
-            <Icon name={g.category} color={color} size={13}/><Text style={{color,fontSize:11}}>{g.category}</Text>
+            <Icon name={g.category} size={18}/><Text style={{color,fontSize:11}}>{g.category}</Text>
           </View>
         </View></>}
       </Pressable>
@@ -98,7 +98,7 @@ export function Home({wallet,saved,toggle,open,play,searching,close,query,setQue
         <View style={{flex:1}}><Text style={{color:'white',fontSize:short?16:18,fontWeight:'600'}}>Earn diamonds</Text>
           <Text style={{color:'white',fontSize:short?11:13}}>Activities · Test rewards</Text></View>
         <View style={s.search}><Text style={{color:'white',fontSize:17}}>{wallet.history.find(e=>e.source===activityKey())?.delta??0}</Text><Text style={{fontSize:10,color:'white'}}>Today</Text></View>
-        <Icon name="arrow" color="white"/>
+        <Icon name="arrow" size={24}/>
       </Pressable>
       {favorites.length>0&&<><View style={[s.heading,short&&s.shortHeading]}><Image source={require('./art/heart.png')} style={s.navArt}/><Text style={s.title}>Favorites</Text></View>
       {row(favorites)}</>}
@@ -108,7 +108,7 @@ export function Home({wallet,saved,toggle,open,play,searching,close,query,setQue
     <View style={[s.heading,short&&s.shortHeading]}><Text style={s.title}>Categories</Text></View>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:14,paddingHorizontal:3,paddingBottom:5}}>
       {gameCategories.map(c=><Pressable key={c} onPress={()=>select(c)} accessibilityState={{selected:c===category}} accessibilityRole="button" accessibilityLabel={c} style={[s.category,c===category&&{backgroundColor:'#8051ef'}]}>
-        <Icon name={c==='All'?'game':c} size={20} color={c===category?'white':tones[c]}/><Text numberOfLines={1} style={{fontSize:13,color:c===category?'white':'#655f75'}}>{c}</Text>
+        <Icon name={c} size={26}/><Text numberOfLines={1} style={{fontSize:13,color:c===category?'white':'#655f75'}}>{c}</Text>
       </Pressable>)}
     </ScrollView>
     <View style={[s.heading,short&&s.shortHeading]}><Icon name="game"/><Text style={s.title}>{category==='All'?'All games':category}</Text>
@@ -128,7 +128,7 @@ export function Home({wallet,saved,toggle,open,play,searching,close,query,setQue
           <View style={s.sheetMeta}><Text style={s.sheetCategory}>{details.category}</Text><Text style={s.sheetCategory}>{details.available?'Free':`${priceFor(wallet,details)} test diamonds`}</Text></View>
           <Text style={s.sheetDescription}>{details.subtitle}</Text>
           <Pressable accessibilityRole="button" accessibilityState={{selected:saved.includes(details.id)}} onPress={()=>toggle(details.id)} style={s.sheetSecondary}>
-            <Icon name="heart" filled={saved.includes(details.id)} color="#a13b72"/><Text style={s.sheetSecondaryText}>{saved.includes(details.id)?'Remove from favorites':'Add to favorites'}</Text>
+            <Icon name="heart" filled={saved.includes(details.id)} size={24}/><Text style={s.sheetSecondaryText}>{saved.includes(details.id)?'Remove from favorites':'Add to favorites'}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={()=>{const game=details;setDetails(null);game.available?play(game):open(game)}} style={s.sheetPrimary}>
             <Text style={s.sheetPrimaryText}>{details.available?'Play free':'View preview'}</Text>
