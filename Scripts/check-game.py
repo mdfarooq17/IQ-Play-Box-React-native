@@ -16,7 +16,7 @@ with sync_playwright() as p:
   page.goto('about:blank')
   page.evaluate("window.msgs=[];window.ReactNativeWebView={postMessage:x=>msgs.push(JSON.parse(x))}")
   page.set_content(bundle['html'].replace('__CONFIG__',json.dumps(dict(protocol='iqplaybox-game/1',sessionId='abc',gameId='glow-grid',saved=saved))))
-  assert page.evaluate("msgs[0].type")=='GAME_READY',errors
+  assert page.evaluate("msgs[0]?.type")=='GAME_READY',errors
   send('HOST_RESUME',1)
  boot()
 
@@ -50,7 +50,7 @@ with sync_playwright() as p:
   page.goto('about:blank')
   page.evaluate("window.msgs=[];window.ReactNativeWebView={postMessage:x=>msgs.push(JSON.parse(x))}")
   page.set_content(bundle['html'].replace('__CONFIG__',json.dumps(dict(protocol='iqplaybox-game/1',sessionId='xyz',gameId='arrow-escape',count=30,saved=saved))))
-  assert page.evaluate("msgs[0].type")=='GAME_READY',errors
+  assert page.evaluate("msgs[0]?.type")=='GAME_READY',errors
   send('HOST_RESUME',1)
  boot_arrow()
  assert page.locator('#list .maprow').count()==30
