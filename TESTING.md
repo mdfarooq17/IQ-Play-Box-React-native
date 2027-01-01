@@ -69,3 +69,9 @@ Check the home screen on a narrow phone. Verify 15 entries, profile-specific fav
 ## Family flows
 
 Check upgrade from an existing nickname-only player. Edit age and avatar, relaunch and verify saves. Log out and relaunch into the picker. Switch players and verify favorites, score and wallet isolation. A completed practice session awards five trial diamonds once per device day per player. Repeating updates the score only. Check Android Back from details, search, profile editing and game play.
+
+### Arrow Escape migration gate
+- Node profile and bridge regression tests include strict Arrow Escape state, malformed rewards and isolation across two fictional profiles and Glow Grid.
+- Browser smoke solves the 12 original Glow Grid levels and checks all 30 deterministic Arrow Escape boards for solvability, actual level completion, save/reload, pause, test reward decline/approval and mobile widths.
+- Android smoke launches Arrow Escape offline from its existing card, tests its level screen and native pause/resume/exit.
+- Do not merge this first migration batch until required CI checks are green. Physical phone testing and cross-version APK installation are still required separately.
