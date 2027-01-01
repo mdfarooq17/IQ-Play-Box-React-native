@@ -19,7 +19,7 @@ for (const folder of readdirSync('Games',{withFileTypes:true})) {
   if (m.id !== folder.name || !/^[a-z0-9-]+$/.test(m.id) ||
       !Number.isSafeInteger(m.defaultPrice) || m.defaultPrice < 0 ||
       !['playable','preview'].includes(m.status) ||
-      (m.status==='playable' && m.id!=='glow-grid')) throw Error(root);
+      (m.status==='playable' && m.protocol!=='iqplaybox-game/1')) throw Error(root);
   await convert(root+m.cover,m.id,640);
   games.push({order:m.order,id:m.id,title:m.name,category:m.category[0].toUpperCase()+m.category.slice(1),
     diamondPrice:m.defaultPrice,subtitle:m.subtitle,available:m.status==='playable'});
