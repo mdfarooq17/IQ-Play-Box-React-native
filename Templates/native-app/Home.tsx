@@ -118,7 +118,7 @@ export function Home({wallet,saved,toggle,open,play,searching,close,query,setQue
     </View>
     <Modal visible={details!==null} transparent animationType="slide" onRequestClose={()=>setDetails(null)}>
       <View style={s.modalRoot}>
-        <Pressable accessibilityLabel="Dismiss game details" style={S.absoluteFillObject} onPress={()=>setDetails(null)}/>
+        <Pressable accessibilityLabel="Dismiss game details" style={S.absoluteFill} onPress={()=>setDetails(null)}/>
         {details&&<View accessibilityViewIsModal style={s.sheet}>
           <ScrollView contentContainerStyle={s.sheetContent} keyboardShouldPersistTaps="handled">
           <View style={s.handle}/>
