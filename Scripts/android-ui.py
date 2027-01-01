@@ -111,6 +111,15 @@ for size,density,label in [('720x1280','360','small-phone'),('1080x1920','240','
     shell('wm','size',size);shell('wm','density',density)
     time.sleep(3)
     find('14 games',False)
+    _,_,_,heading_bottom=map(int,re.findall(r'\d+',find('All games',False)))
+    _,dock_top,_,_=map(int,re.findall(r'\d+',find('Home',False)))
+    assert heading_bottom < dock_top, ('catalog heading not above navigation',label,heading_bottom,dock_top)
+    candidates=[]
+    for node in dump():
+        if node.get('content-desc')=='Memory Match preview':
+            _,top,_,bottom=map(int,re.findall(r'\d+',node.get('bounds')))
+            if heading_bottom <= top < dock_top and bottom>top: candidates.append((top,bottom))
+    assert candidates, ('catalog card not visible above navigation',label)
     absent('Favorites');absent('Glow Grid play free')
     capture('catalog-'+label)
     find('Brain')

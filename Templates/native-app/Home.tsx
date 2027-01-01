@@ -47,7 +47,8 @@ type Props = {
   category:FilterCategory; select:(c:FilterCategory)=>void;
 } & Nav;
 export function Home({wallet,saved,toggle,open,play,searching,close,query,setQuery,category,select,go}:Props) {
-  const {width}=useWindowDimensions();
+  const {width,height}=useWindowDimensions();
+  const short=height<640;
   const [details,setDetails]=useState<GamePreview|null>(null);
   const longPressed=useRef(false);
   const col=width>=720?4:2;
@@ -58,7 +59,7 @@ export function Home({wallet,saved,toggle,open,play,searching,close,query,setQue
   function card(g:GamePreview,small=false) {
     const color=tones[g.category];
     const badge=g.available?'Free':owns(wallet,g)?'Unlocked':String(priceFor(wallet,g));
-    const cardWidth=small?Math.max(106,Math.min(158,Math.floor(width*.31))):gridWidth;
+    const cardWidth=small?(short?Math.max(90,Math.min(125,Math.floor(width*.28))):Math.max(106,Math.min(158,Math.floor(width*.31)))):gridWidth;
     return <View key={g.id} style={[s.card,small&&s.compact,{width:cardWidth}]}>
       <Pressable onPressIn={()=>{longPressed.current=false}} onLongPress={()=>{longPressed.current=true;setDetails(g)}}
         onPress={()=>{if(!longPressed.current)open(g)}} accessibilityRole="button" accessibilityLabel={g.title+(g.available?' play free':' preview')}
@@ -92,25 +93,25 @@ export function Home({wallet,saved,toggle,open,play,searching,close,query,setQue
         placeholder="Search games" placeholderTextColor="#796e93" onChangeText={setQuery}/>
       <Pressable onPress={close} accessibilityLabel="Close search" hitSlop={8}><Icon name="close"/></Pressable>
     </View> : <>
-      <Pressable onPress={()=>go('Activities')} style={s.banner}>
-        <Wash warm/><Image source={diamond} style={{width:45,height:45}} resizeMode="contain"/>
-        <View style={{flex:1}}><Text style={{color:'white',fontSize:18,fontWeight:'600'}}>Earn diamonds</Text>
-          <Text style={{color:'white',fontSize:13}}>Activities · Test rewards</Text></View>
+      <Pressable onPress={()=>go('Activities')} style={[s.banner,short&&s.shortBanner]}>
+        <Wash warm/><Image source={diamond} style={{width:short?33:45,height:short?33:45}} resizeMode="contain"/>
+        <View style={{flex:1}}><Text style={{color:'white',fontSize:short?16:18,fontWeight:'600'}}>Earn diamonds</Text>
+          <Text style={{color:'white',fontSize:short?11:13}}>Activities · Test rewards</Text></View>
         <View style={s.search}><Text style={{color:'white',fontSize:17}}>{wallet.history.find(e=>e.source===activityKey())?.delta??0}</Text><Text style={{fontSize:10,color:'white'}}>Today</Text></View>
         <Icon name="arrow" color="white"/>
       </Pressable>
-      {favorites.length>0&&<><View style={s.heading}><Image source={require('./art/heart.png')} style={s.navArt}/><Text style={s.title}>Favorites</Text></View>
+      {favorites.length>0&&<><View style={[s.heading,short&&s.shortHeading]}><Image source={require('./art/heart.png')} style={s.navArt}/><Text style={s.title}>Favorites</Text></View>
       {row(favorites)}</>}
-      <View style={s.heading}><Icon name="play"/><Text style={s.title}>Start playing</Text></View>
+      <View style={[s.heading,short&&s.shortHeading]}><Icon name="play"/><Text style={s.title}>Start playing</Text></View>
       {row(picks)}
     </>}
-    <View style={s.heading}><Text style={s.title}>Categories</Text></View>
+    <View style={[s.heading,short&&s.shortHeading]}><Text style={s.title}>Categories</Text></View>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:14,paddingHorizontal:3,paddingBottom:5}}>
       {gameCategories.map(c=><Pressable key={c} onPress={()=>select(c)} accessibilityState={{selected:c===category}} accessibilityRole="button" accessibilityLabel={c} style={[s.category,c===category&&{backgroundColor:'#8051ef'}]}>
         <Icon name={c==='All'?'game':c} size={20} color={c===category?'white':tones[c]}/><Text numberOfLines={1} style={{fontSize:13,color:c===category?'white':'#655f75'}}>{c}</Text>
       </Pressable>)}
     </ScrollView>
-    <View style={s.heading}><Icon name="game"/><Text style={s.title}>{category==='All'?'All games':category}</Text>
+    <View style={[s.heading,short&&s.shortHeading]}><Icon name="game"/><Text style={s.title}>{category==='All'?'All games':category}</Text>
       <Text style={{color:'#756c86',fontSize:12}}>{games.length} {games.length===1?'game':'games'}</Text></View>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:12,paddingBottom:12}}>
       {games.map(g=>card(g))}
@@ -147,6 +148,8 @@ const s=S.create({
   tab:{flex:1,alignItems:'center',justifyContent:'center',borderRadius:20,gap:2,height:55},
   navArt:{width:24,height:24},
   banner:{backgroundColor:'#ea226f',flexDirection:'row',alignItems:'center',padding:12,gap:9,minHeight:78,overflow:'hidden',borderRadius:22,borderBottomWidth:4,borderColor:'#e45da4'},
+  shortBanner:{minHeight:60,padding:8,gap:6},
+  shortHeading:{marginTop:8,marginBottom:5},
   heading:{flexDirection:'row',alignItems:'center',gap:7,marginTop:19,marginBottom:11},
   title:{flex:1,fontSize:20,color:'#211c33',fontWeight:'500'},
   empty:{backgroundColor:'#ffffffdb',padding:11,borderRadius:15,borderWidth:1,borderStyle:'dashed',borderColor:'#bcb2ce',flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6},
