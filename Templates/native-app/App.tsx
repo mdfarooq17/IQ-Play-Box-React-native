@@ -243,6 +243,7 @@ function PlayerApp() {
             <View style={styles.panel}>
               <Text style={styles.cardTitle}>Game details</Text>
               <Text style={styles.body}>Category: {selectedGame.category}</Text>
+              <PrimaryButton label={saved.includes(selectedGame.id)?'Remove from favorites':'Add to favorites'} onPress={()=>toggle(selectedGame.id)} />
               {selectedGame.available ? (
                 FREE_PLAY_TEST_MODE ? <PrimaryButton label="Play free" onPress={() => setPlaying(true)} /> : <Text style={styles.small}>Timed access is not enabled yet.</Text>
               ) : (
@@ -266,7 +267,7 @@ function PlayerApp() {
             </View>
           </>
         ) : tab === 'Games' ? (
-          <Home wallet={wallet} saved={saved} toggle={toggle} open={openGame}
+          <Home wallet={wallet} saved={saved} toggle={toggle} open={openGame} play={game=>{setSelectedGame(game);setPlaying(true)}}
             searching={searching} close={()=>go('Games')} query={query} setQuery={setQuery}
             category={category} select={setCategory} go={go}/>
         ) : tab === 'Activities' ? (

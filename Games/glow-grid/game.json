@@ -9,6 +9,7 @@
   "subtitle": "Light every tile in 12 offline puzzles",
   "order": 8,
   "status": "playable",
+  "catalogVisible": false,
   "defaultPrice": 0,
   "cover": "assets/cover.svg"
 }

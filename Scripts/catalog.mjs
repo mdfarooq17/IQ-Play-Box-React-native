@@ -20,6 +20,7 @@ for (const folder of readdirSync('Games',{withFileTypes:true})) {
       !Number.isSafeInteger(m.defaultPrice) || m.defaultPrice < 0 ||
       !['playable','preview'].includes(m.status) ||
       (m.status==='playable' && m.protocol!=='iqplaybox-game/1')) throw Error(root);
+  if (m.catalogVisible === false) continue; // Retired games retain sources and saved data, but no consumer launch entry.
   await convert(root+m.cover,m.id,640);
   games.push({order:m.order,id:m.id,title:m.name,category:m.category[0].toUpperCase()+m.category.slice(1),
     diamondPrice:m.defaultPrice,subtitle:m.subtitle,available:m.status==='playable'});
