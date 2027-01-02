@@ -26,6 +26,7 @@ on:
       - 'Scripts/android-ui.py'
       - 'Scripts/candy-android-ui.py'
       - 'Scripts/traffic-android-ui.py'
+      - 'Scripts/bus-android-ui.py'
 
 permissions:
   contents: read
@@ -59,6 +60,7 @@ jobs:
           "$RUNNER_TEMP/game-test/bin/python" Scripts/check-arrowbud.py
           "$RUNNER_TEMP/game-test/bin/python" Games/candy-pop/test_offline.py IQ-Play-Box-App/src/gameBundle.ts
           CHROMIUM_PATH=$(command -v google-chrome) "$RUNNER_TEMP/game-test/bin/python" Games/traffic/test_offline.py IQ-Play-Box-App/src/gameBundle.ts
+          CHROMIUM_PATH=$(command -v google-chrome) "$RUNNER_TEMP/game-test/bin/python" Games/bus-jam/test_offline.py IQ-Play-Box-App/src/gameBundle.ts
       - name: Build standalone test APK with template signing
         working-directory: IQ-Play-Box-App/android
         run: |
@@ -90,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [legacy, traffic]
+        suite: [legacy, traffic, bus]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -112,7 +114,10 @@ jobs:
             export ANDROID_AVD_HOME="$(dirname "$config")"
           fi
           emulator -list-avds | grep -x iqtest
-          emulator -avd iqtest -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader > /tmp/emu.log 2>&1 &
+          # Bus uses the official Mesa software rendering backend after SwiftShader QEMU crashes.
+          gpu=swiftshader
+          if [ '${{ matrix.suite }}' = bus ]; then gpu=lavapipe; fi
+          emulator -avd iqtest -no-window -no-audio -no-snapshot -no-boot-anim -gpu "$gpu" > /tmp/emu.log 2>&1 &
           timeout 360 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail /tmp/emu.log; exit 1; }
           timeout 60 bash -c 'until adb shell getprop init.svc.bootanim 2>/dev/null | grep -q stopped; do sleep 2; done'
           sleep 10
@@ -129,8 +134,10 @@ jobs:
           if [ '${{ matrix.suite }}' = 'legacy' ]; then
             python3 Scripts/android-ui.py
             python3 Scripts/candy-android-ui.py
-          else
+          elif [ '${{ matrix.suite }}' = traffic ]; then
             python3 Scripts/traffic-android-ui.py
+          else
+            python3 Scripts/bus-android-ui.py
           fi
       - uses: actions/upload-artifact@v4
         if: always()
