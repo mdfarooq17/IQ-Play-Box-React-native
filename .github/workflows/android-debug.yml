@@ -25,6 +25,7 @@ on:
       - 'Scripts/check-arrowbud.py'
       - 'Scripts/android-ui.py'
       - 'Scripts/candy-android-ui.py'
+      - 'Scripts/traffic-bus-android-ui.py'
 
 permissions:
   contents: read
@@ -57,6 +58,7 @@ jobs:
           "$RUNNER_TEMP/game-test/bin/python" Scripts/check-game.py
           "$RUNNER_TEMP/game-test/bin/python" Scripts/check-arrowbud.py
           "$RUNNER_TEMP/game-test/bin/python" Games/candy-pop/test_offline.py IQ-Play-Box-App/src/gameBundle.ts
+          CHROMIUM_PATH=$(command -v google-chrome) "$RUNNER_TEMP/game-test/bin/python" Games/traffic/test_offline.py IQ-Play-Box-App/src/gameBundle.ts
       - name: Build standalone test APK with template signing
         working-directory: IQ-Play-Box-App/android
         run: |
@@ -114,6 +116,7 @@ jobs:
           adb install IQ-Play-Box-preview.apk
           python3 Scripts/android-ui.py
           python3 Scripts/candy-android-ui.py
+          python3 Scripts/traffic-bus-android-ui.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

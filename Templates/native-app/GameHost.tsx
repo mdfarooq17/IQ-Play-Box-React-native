@@ -28,7 +28,7 @@ function SessionHost({game,owner,db,onExit,bundle}:Props&{bundle:Bundle}) {
   const session = useMemo(() => ({
     sessionId: Date.now().toString(36) + Math.random().toString(36).slice(2),
     gameId: bundle.manifest.id, protocol: bundle.manifest.protocol, count:bundle.count,
-    testRewards: bundle.manifest.id==='candy-pop'&&FREE_PLAY_TEST_MODE,
+    testRewards: ['candy-pop','traffic','bus-jam'].includes(bundle.manifest.id)&&FREE_PLAY_TEST_MODE,
   }),[bundle]);
   const receive = useMemo(() => receiver(session),[session]);
   const sent = useRef(0);
