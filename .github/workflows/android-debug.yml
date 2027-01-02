@@ -123,7 +123,7 @@ jobs:
           mkdir -p screens
           # Preserve startup reasons and framebuffer on test failure; do not
           # suppress the test exit status. All data is a synthetic CI profile.
-          trap 'rc=$?; if [ "$rc" -ne 0 ]; then timeout 15 adb exec-out screencap -p > screens/failure.png || true; timeout 15 adb logcat -d -s ReactNativeJS AndroidRuntime chromium > screens/failure-logcat.txt || true; timeout 15 adb shell dumpsys activity activities > screens/failure-foreground.txt || true; fi; exit "$rc"' EXIT
+          trap 'rc=$?; if [ "$rc" -ne 0 ]; then timeout 15 adb exec-out screencap -p > screens/failure.png || true; timeout 15 adb logcat -d -s ReactNativeJS AndroidRuntime chromium > screens/failure-logcat.txt || true; timeout 15 adb shell dumpsys activity activities > screens/failure-foreground.txt || true; cp /tmp/emu.log screens/emulator.log || true; fi; exit "$rc"' EXIT
           python3 Scripts/test_android_ui_dump.py
           python3 Scripts/android_test_bootstrap.py
           if [ '${{ matrix.suite }}' = 'legacy' ]; then

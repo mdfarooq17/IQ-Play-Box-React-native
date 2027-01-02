@@ -7,6 +7,7 @@ import os
 import time
 import sys
 import re
+import math
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -133,9 +134,19 @@ def bus(browser):
         frames(p,w,h,'#cv',['#game header','#game footer'])
     p.set_viewport_size({'width':390,'height':700})
     p.wait_for_timeout(200)
+    # Low-resource bus render regression: no repeated rasterization while
+    # the board is static, real movement still runs independently at original dt.
+    p.evaluate("(()=>{const original=draw;window.drawCalls=0;draw=function(){window.drawCalls++;return original()}})()")
+    p.wait_for_timeout(500)
+    assert p.evaluate('drawCalls')==0,'idle board was repeatedly redrawn'
+    p.evaluate('window.drawStart=performance.now()')
     car=p.evaluate("(()=>{const v=vehicles[0];return {x:v.x,y:v.y,id:v.id}})()")
     tap_canvas(p,'#cv',car['x'],car['y'],480,690)
     wait(p,"vehicles[0].state!=='lot'")
+    p.wait_for_timeout(350)
+    draws,elapsed=p.evaluate('[drawCalls,performance.now()-window.drawStart]')
+    assert 1<=draws<=math.ceil(elapsed*30/1000)+2,('movement missing or exceeded 30fps render cap',draws,elapsed)
+    print(f'Bus low-resource raster: idle 0 draws, motion {draws} draws/{elapsed:.0f}ms')
     send(p,'HOST_PAUSE',2)
     old=p.evaluate("JSON.stringify(vehicles.map(v=>[v.state,v.tx,v.ty,v.filled]))")
     p.wait_for_timeout(250)
