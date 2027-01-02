@@ -95,6 +95,7 @@ def traffic(browser):
     assert p.evaluate('JSON.stringify(cars.map(c=>[c.x,c.y]))')==state
     send(p,'HOST_RESUME',3)
     assert p.get_by_role('img',name='Traffic puzzle board').count()==1
+    assert p.evaluate("document.activeElement.id==='level'")
     wait(p,'!busy',timeout=5000)
     cp=saved(p); assert cp['removed']==[c['id']],cp
     assert len(json.dumps(cp))<900,cp
@@ -135,6 +136,7 @@ def keyboard_lifecycle(browser,game):
     def ax_names():
         return {n.get('name',{}).get('value','') for n in cdp.send('Accessibility.getFullAXTree')['nodes'] if not n.get('ignored')}
     assert 'Play level 1' in ax_names()
+    assert p.evaluate("document.activeElement.id==='traffic-home-heading'")
     p.locator('#play').focus()
     send(p,'HOST_PAUSE',2)
     assert p.evaluate("document.activeElement!==document.getElementById('play')")
@@ -147,13 +149,15 @@ def keyboard_lifecycle(browser,game):
     send(p,'HOST_RESUME',3)
     assert 'Play level 1' in ax_names()
     assert p.get_by_role('button',name='Play level 1').count()==1
+    assert p.evaluate("document.activeElement.id==='traffic-home-heading'")
+    assert p.locator('#home').is_visible()
     p.locator('#play').focus()
     p.keyboard.press('Enter')
     p.wait_for_timeout(150)
     assert p.locator('#game').is_visible()
     assert p.evaluate("msgs.some(m=>m.type==='HOST_STATE_ACK'&&m.payload.paused===false&&m.payload.hostMessageId==='3')")
     p.close();assert not errors,errors
-    print(game, 'AX tree hidden, focus blurred, keyboard blocked during ACKed pause and restored after resume PASS')
+    print(game, 'AX tree hidden, focus blurred, keyboard blocked during ACKed pause and noninteractive heading focus restored after resume PASS')
 
 if __name__=='__main__':
     with sync_playwright() as pw:

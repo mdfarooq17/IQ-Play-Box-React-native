@@ -146,6 +146,12 @@ function SessionHost({game,owner,db,onExit,bundle}:Props&{bundle:Bundle}) {
   // keeps the provider stable; the non-collapsible parent alone hides the
   // descendants behind the blocking native overlay.
   const trafficAccessibility=session.gameId==='traffic';
+  useEffect(()=>{
+    // A game/Resume interaction dismissed the modal overlay. Return real
+    // native input focus once to the active Traffic document; focus its
+    // noninteractive heading in the DOM rather than activating a control.
+    if(trafficAccessibility&&!coverVisible)web.current?.requestFocus();
+  },[trafficAccessibility,coverVisible]);
   const webSurface=source&&!failed&&<WebView<unknown> ref={web} source={source} style={styles.root}
             originWhitelist={['*']} onShouldStartLoadWithRequest={request => request.url === 'about:blank'}
             allowFileAccess={false} domStorageEnabled={false} javaScriptCanOpenWindowsAutomatically={false}

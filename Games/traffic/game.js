@@ -69,6 +69,13 @@ function setHostPaused(value){
    if(value)el.setAttribute('aria-hidden','true');else el.removeAttribute('aria-hidden');
  }
  if(value)stopSound();
+ else{
+   // Standard modal focus restoration: active heading only, not Play or a
+   // vehicle control, and never scroll the currently displayed board.
+   const heading=!$('overlay').classList.contains('hidden')?
+     $('dialog').querySelector('h2'):$(screen==='home'?'traffic-home-heading':screen==='select'?'traffic-select-heading':'level');
+   if(heading){heading.setAttribute('tabindex','-1');heading.focus?.({preventScroll:true})}
+ }
 }
 // Preserve DOM accessibility on Android WebView; native pauses hide the
 // WebView descendants while its overlay is visible. Explicitly block input
