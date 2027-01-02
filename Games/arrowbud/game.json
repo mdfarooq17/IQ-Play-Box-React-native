@@ -1,0 +1,16 @@
+{
+  "id": "arrowbud",
+  "name": "Arrowbud 3D",
+  "category": "brain",
+  "subtitle": "40 offline shape puzzles",
+  "order": 9.5,
+  "status": "playable",
+  "defaultPrice": 15,
+  "cover": "assets/cover.webp",
+  "version": "1.1.0",
+  "engine": "three.js",
+  "orientation": "any",
+  "protocol": "iqplaybox-game/1",
+  "vendor": "assets/three.min.js",
+  "vendorLicense": "assets/THREE-LICENSE.txt"
+}

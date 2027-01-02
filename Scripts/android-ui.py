@@ -66,7 +66,7 @@ if b'mInputShown=true' in shell('dumpsys','input_method'):
 find('6–8 years')
 find('Start playing')
 find('Home',False)
-find('14 games',False)
+find('15 games',False)
 absent('Favorites')
 absent('Glow Grid play free')
 capture('home')
@@ -108,12 +108,86 @@ find('‹ Exit')
 find('Play free',False)
 shell('input','keyevent','4')
 find('Home',False)
+# Separate Arrowbud 3D card. WebView geometry must be truly rendered; merely
+# reaching the HTML header is insufficient.
+def open_arrowbud():
+    find('Arrowbud 3D play free')
+    find('Play free')
+    find('Pause',False)
+def web_bounds():
+    boxes=[list(map(int,re.findall(r'\d+',n.get('bounds')))) for n in dump()
+           if n.get('class')=='android.webkit.WebView']
+    assert boxes, 'missing live WebView bounds'
+    return max(boxes,key=lambda b:(b[2]-b[0])*(b[3]-b[1]))
+def scene_signature(bounds):
+    raw=subprocess.check_output(['adb','exec-out','screencap'])
+    w,h,fmt=struct.unpack_from('<III',raw)
+    offset=len(raw)-w*h*4
+    assert fmt in (1,2,5) and offset in (12,16), 'unsupported screen format'
+    x,y,r,b=bounds
+    pixels=[]
+    for iy in range(48):
+        for ix in range(48):
+            px=int(x+(r-x)*(.18+.64*ix/47));py=int(y+(b-y)*(.25+.5*iy/47))
+            k=offset+4*(py*w+px)
+            rgb=tuple(raw[k:k+3]);pixels.append(rgb[::-1] if fmt==5 else rgb)
+    return pixels
+def shape_visible(signature):
+    # Saturated coloured arrow mesh pixels in the game scene centre, not chrome.
+    return sum(max(p)-min(p)>65 and max(p)>100 for p in signature)
+def scene_difference(before,after):
+    return sum(sum(abs(x-y) for x,y in zip(a,b))>60 for a,b in zip(before,after))
+
+open_arrowbud()
+find('Start Arrowbud')
+find('➤ 10 left',False)
+bounds=web_bounds()
+before=scene_signature(bounds)
+assert shape_visible(before)>25, ('3D geometry not visible',shape_visible(before))
+capture('arrowbud-level1')
+# Camera and original level 1 fixture: projection of clear arrow #4, cell 1
+# in the initial quaternion. WebView dimensions are used (not a fixed screen).
+import math
+wx,wy,wr,wb=bounds
+ww,wh=wr-wx,wb-wy
+px,py,pz=-.7893267703137022,.3875715023630163,.8900414708346729
+aspect=ww/wh;z=max(6.8,5.2/aspect)
+f=1/math.tan(math.radians(20))
+tapx=round(wx+ww/2*(1+px*f/(aspect*(z-pz))))
+tapy=round(wy+wh/2*(1-py*f/(z-pz)))
+shell('input','tap',tapx,tapy)
+find('➤ 9 left',False)
+time.sleep(2)
+capture('arrowbud-cleared')
+before=scene_signature(bounds)
+cx,cy=(wx+wr)//2,(wy+wb)//2
+shell('input','swipe',cx,cy,cx+int(ww*.22),cy,550)
+time.sleep(1)
+rotated=scene_signature(bounds)
+assert scene_difference(before,rotated)>60,('3D drag did not rotate geometry',scene_difference(before,rotated))
+capture('arrowbud-rotated')
+find('Pause');find('Paused',False)
+find('Resume');find('Pause',False)
+time.sleep(1)
+assert shape_visible(scene_signature(bounds))>25, '3D scene missing on resume'
+capture('arrowbud-resumed')
+find('‹ Exit');find('Play free',False)
+# Re-enter through the actual native detail page; restored board and camera
+# must match the previous player rather than starting from a new game.
+find('Play free')
+find('➤ 9 left',False)
+bounds=web_bounds()
+restored_scene=scene_signature(bounds)
+assert shape_visible(restored_scene)>25
+assert scene_difference(rotated,restored_scene)<80,('3D camera did not restore',scene_difference(rotated,restored_scene))
+capture('arrowbud-restored')
+find('‹ Exit');find('Play free',False);shell('input','keyevent','4');find('Home',False)
 # Reflow at narrower phone and tablet logical viewports, then restore the
 # emulator defaults for the established shell smoke tests.
 for size,density,label in [('720x1280','360','small-phone'),('1080x1920','240','tablet')]:
     shell('wm','size',size);shell('wm','density',density)
     time.sleep(3)
-    find('14 games',False)
+    find('15 games',False)
     _,_,_,heading_bottom=map(int,re.findall(r'\d+',find('All games',False)))
     _,dock_top,_,_=map(int,re.findall(r'\d+',find('Home',False)))
     assert heading_bottom < dock_top, ('catalog heading not above navigation',label,heading_bottom,dock_top)
@@ -141,3 +215,15 @@ capture('profile')
 find('Log out')
 find('Who’s playing?',False)
 capture('picker')
+
+# Real device profile separation: another player has no Arrowbud checkpoint.
+find('+ Add player')
+find('Nickname');shell('input','text','Alex');time.sleep(1)
+if b'mInputShown=true' in shell('dumpsys','input_method'): shell('input','keyevent','4')
+find('6–8 years');find('Start playing');find('Home',False)
+open_arrowbud();find('Start Arrowbud',False)
+capture('arrowbud-new-player')
+find('‹ Exit');find('Play free',False);shell('input','keyevent','4');find('Profile');find('Log out')
+find('Sam');find('Home',False)
+open_arrowbud();find('➤ 9 left',False)
+capture('arrowbud-original-player')

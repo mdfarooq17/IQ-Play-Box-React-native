@@ -2,11 +2,30 @@ import type {ProfileDatabase} from './profileStore';
 
 export type GlowCheckpoint = {level:number; bits:number; moves:number; score:number};
 export type ArrowCheckpoint = {unlocked:number; stars:number[]; screen:'home'|'game'; level:number; removed:number[]; life:number; hints:number; restarts:number; vibrate:boolean};
-export type Checkpoint = GlowCheckpoint | ArrowCheckpoint;
+export type ArrowbudCheckpoint = {top:number;stars:number[];sfx:boolean;music:boolean;buzz:boolean;screen:'home'|'map'|'game';level:number;removed:string;hearts:number;hints:number;usedLife:boolean;usedHint:boolean;elapsed:number;rotation:number[];zoom:number};
+export type Checkpoint = GlowCheckpoint | ArrowCheckpoint | ArrowbudCheckpoint;
+// Immutable lengths of the 40 versioned offline boards (verified against levels.json in tests).
+const arrowbudCounts = [10, 18, 24, 48, 66, 90, 119, 115, 171, 129, 167, 137, 120, 128, 156, 134, 172, 115, 130, 109, 277, 164, 262, 167, 181, 206, 288, 183, 248, 177, 209, 248, 295, 228, 245, 303, 305, 301, 283, 365];
+
 type TestReward = {kind:'test-reward'; reason:'hint'|'restart'|'revive'};
 type Session = {sessionId:string; gameId:string; protocol:string; count:number};
 
 function valid(state: any, gameId:string, count: number): state is Checkpoint {
+  if (gameId === 'arrowbud') {
+    const integer=(n:any,min:number,max:number)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
+    if(!state||Object.keys(state).length!==15||count!==40||!integer(state.top,1,count)||!integer(state.level,1,count)||
+       !Array.isArray(state.stars)||state.stars.length!==count||!state.stars.every((n:any)=>integer(n,0,3))||
+       !['home','map','game'].includes(state.screen)||typeof state.removed!=='string'||
+       !integer(state.hearts,0,3)||!integer(state.hints,0,3)||!integer(state.elapsed,0,86400000)||
+       ![state.sfx,state.music,state.buzz,state.usedLife,state.usedHint].every(v=>typeof v==='boolean')||
+       !Array.isArray(state.rotation)||state.rotation.length!==4||!state.rotation.every((n:any)=>Number.isFinite(n)&&Math.abs(n)<=1.001)||
+       Math.abs(state.rotation.reduce((sum:number,n:number)=>sum+n*n,0)-1)>.01||
+       !Number.isFinite(state.zoom)||state.zoom<.45||state.zoom>1.3) return false;
+    if(state.screen!=='game') return state.removed==='';
+    const cells=arrowbudCounts[state.level-1];
+    return state.removed.length===Math.ceil(cells/4)&&/^[0-9a-f]+$/.test(state.removed)&&
+      (!(cells%4)||parseInt(state.removed.at(-1),16)<(1<<(cells%4)));
+  }
   if (gameId === 'arrow-escape') {
     const integer=(n:any,min:number,max:number) => Number.isSafeInteger(n)&&n>=min&&n<=max;
     return !!state && Object.keys(state).length===9 && integer(state.unlocked,1,count) &&
@@ -36,7 +55,7 @@ export function receiver(session: Session) {
       last++;
       return msg.payload;
     }
-    if (last && session.gameId==='arrow-escape' && msg.type==='TEST_REWARD_REQUEST' &&
+    if (last && ['arrow-escape','arrowbud'].includes(session.gameId) && msg.type==='TEST_REWARD_REQUEST' &&
         msg.payload && Object.keys(msg.payload).length===1 && ['hint','restart','revive'].includes(msg.payload.reason)) {
       last++;
       return {kind:'test-reward',reason:msg.payload.reason};

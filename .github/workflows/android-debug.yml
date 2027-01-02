@@ -22,6 +22,8 @@ on:
       - 'Scripts/catalog.mjs'
       - 'Scripts/bundle-game.mjs'
       - 'Scripts/check-game.py'
+      - 'Scripts/check-arrowbud.py'
+      - 'Scripts/android-ui.py'
 
 permissions:
   contents: read
@@ -52,6 +54,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/game-test"
           "$RUNNER_TEMP/game-test/bin/pip" install playwright==1.56.0
           "$RUNNER_TEMP/game-test/bin/python" Scripts/check-game.py
+          "$RUNNER_TEMP/game-test/bin/python" Scripts/check-arrowbud.py
       - name: Build standalone test APK with template signing
         working-directory: IQ-Play-Box-App/android
         run: |
@@ -79,7 +82,7 @@ jobs:
   android-ui:
     needs: android-preview
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
