@@ -68,7 +68,50 @@ export function validBus(state:unknown,count:number):state is BusCheckpoint{
   return true;
 }
 
-export type Checkpoint = GlowCheckpoint | ArrowCheckpoint | ArrowbudCheckpoint | CandyCheckpoint | TrafficCheckpoint | BusCheckpoint;
+export type BubbleCheckpoint = {
+  version:1; screen:'home'|'game'; level:number; best:number[]; completed:number;
+  cells:string; shots:number; next:number; removed:number; combo:number;
+  lostLine:boolean; flight:[number,number]|null; haptic:boolean;
+};
+
+const bubbleKeys=['version','screen','level','best','completed','cells','shots','next','removed','combo','lostLine','flight','haptic'];
+const bubbleInitialCount=[26,26,34,34,43,43,51,51];
+
+export function validBubble(state:unknown,count:number):state is BubbleCheckpoint{
+  if(count!==8||!state||typeof state!=='object'||Array.isArray(state))return false;
+  const s=state as Record<string,unknown>;
+  if(Object.keys(s).length!==bubbleKeys.length||!bubbleKeys.every(k=>Object.prototype.hasOwnProperty.call(s,k))||
+    s.version!==1||(s.screen!=='home'&&s.screen!=='game')||!int(s.level,1,8)||
+    !Array.isArray(s.best)||s.best.length!==8||!s.best.every(n=>int(n,0,1245)&&n%15===0)||
+    !int(s.completed,0,255)||typeof s.cells!=='string'||s.cells.length>297||
+    !int(s.shots,0,24+s.level)||!int(s.next,0,s.level<4?3:4)||
+    !int(s.removed,0,83)||!int(s.combo,0,s.removed)||
+    typeof s.lostLine!=='boolean'||typeof s.haptic!=='boolean')return false;
+  if(s.screen==='home')return s.cells===''&&s.shots===0&&s.next===0&&s.removed===0&&s.combo===0&&!s.lostLine&&s.flight===null;
+  if(!/^(?:[0-9a-z]{2}[0-4])*$/.test(s.cells))return false;
+  const ids=new Set<number>();
+  for(let i=0;i<s.cells.length;i+=3){
+    const id=parseInt(s.cells.slice(i,i+2),36),color=Number(s.cells[i+2]);
+    if(!int(id,0,98)||ids.has(id)||(Math.floor(id/9)%2===1&&id%9===8)||
+      !int(color,0,s.level<4?3:4))return false;
+    ids.add(id);
+  }
+  if(s.flight!==null){
+    if(!Array.isArray(s.flight)||s.flight.length!==2||
+      !s.flight.every(v=>typeof v==='number'&&Number.isFinite(v))||s.flight[0]<-1||s.flight[0]>1||
+      s.flight[1]>=0||s.flight[1]<-1||Math.abs(Math.hypot(s.flight[0],s.flight[1])-1)>1e-6||
+      s.lostLine||ids.size===0||s.shots>=24+s.level)return false;
+  }
+  const total=bubbleInitialCount[s.level-1]+24+s.level-s.shots;
+  const represented=ids.size+s.removed+(s.flight===null?0:1);
+  // A fully blocked landing consumes a shot without creating a cell.
+  const validCount=represented===total||(s.flight===null&&s.lostLine&&represented===total-1);
+  if(!validCount)return false;
+  if(!s.lostLine&&[...ids].some(id=>Math.floor(id/9)===10))return false;
+  return true;
+}
+
+export type Checkpoint = GlowCheckpoint | ArrowCheckpoint | ArrowbudCheckpoint | CandyCheckpoint | TrafficCheckpoint | BusCheckpoint | BubbleCheckpoint;
 // Immutable lengths of the 40 versioned offline boards (verified against levels.json in tests).
 const arrowbudCounts = [10, 18, 24, 48, 66, 90, 119, 115, 171, 129, 167, 137, 120, 128, 156, 134, 172, 115, 130, 109, 277, 164, 262, 167, 181, 206, 288, 183, 248, 177, 209, 248, 295, 228, 245, 303, 305, 301, 283, 365];
 
@@ -216,6 +259,7 @@ function validCandy(state:any,count:number):state is CandyCheckpoint {
 }
 
 function valid(state: any, gameId:string, count: number): state is Checkpoint {
+  if(gameId==='bubbles') return validBubble(state,count);
   if(gameId==='traffic') return validTraffic(state,count);
   if(gameId==='bus-jam') return validBus(state,count);
   if(gameId==='candy-pop') return validCandy(state,count);
@@ -262,7 +306,7 @@ export function receiver(session: Session) {
         msg.protocol !== session.protocol || msg.messageId !== String(last+1)) {return null;}
     if (!last && msg.type === 'GAME_READY') {last++; return 'ready';}
     if (msg.type === 'GAME_ERROR') {last++; return 'failed';}
-    if(last&&session.lifecycleAck===true&&['traffic','bus-jam'].includes(session.gameId)&&msg.type==='HOST_STATE_ACK'&&
+    if(last&&session.lifecycleAck===true&&['traffic','bus-jam','bubbles'].includes(session.gameId)&&msg.type==='HOST_STATE_ACK'&&
        msg.payload&&Object.keys(msg.payload).length===2&&typeof msg.payload.paused==='boolean'&&
        typeof msg.payload.hostMessageId==='string'&&/^[1-9]\d{0,8}$/.test(msg.payload.hostMessageId)){
       last++;return {kind:'host-state-ack',paused:msg.payload.paused,hostMessageId:msg.payload.hostMessageId};

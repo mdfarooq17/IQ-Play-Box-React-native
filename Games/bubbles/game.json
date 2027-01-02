@@ -2,9 +2,13 @@
   "id": "bubbles",
   "name": "Bubble Shooter",
   "category": "arcade",
-  "subtitle": "Match colorful bubbles",
+  "subtitle": "Eight original aim-and-pop puzzles",
   "order": 12,
-  "status": "preview",
+  "status": "playable",
   "defaultPrice": 10,
-  "cover": "assets/cover.webp"
+  "cover": "assets/cover.webp",
+  "version": "1.0.0",
+  "engine": "html5",
+  "orientation": "any",
+  "protocol": "iqplaybox-game/1"
 }
