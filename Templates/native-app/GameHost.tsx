@@ -6,6 +6,7 @@ import {bundles} from './gameBundle';
 import {icons} from './symbols';
 import {receiver,restoreGame,saveGame} from './gameStore';
 import type {ProfileDatabase} from './profileStore';
+import {FREE_PLAY_TEST_MODE} from './catalog';
 import type {GamePreview} from './catalog';
 
 type Bundle = (typeof bundles)[keyof typeof bundles];
@@ -27,6 +28,7 @@ function SessionHost({game,owner,db,onExit,bundle}:Props&{bundle:Bundle}) {
   const session = useMemo(() => ({
     sessionId: Date.now().toString(36) + Math.random().toString(36).slice(2),
     gameId: bundle.manifest.id, protocol: bundle.manifest.protocol, count:bundle.count,
+    testRewards: bundle.manifest.id==='candy-pop'&&FREE_PLAY_TEST_MODE,
   }),[bundle]);
   const receive = useMemo(() => receiver(session),[session]);
   const sent = useRef(0);

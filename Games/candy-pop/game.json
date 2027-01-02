@@ -2,9 +2,15 @@
   "id": "candy-pop",
   "name": "Candy Pop",
   "category": "puzzle",
-  "subtitle": "Match colorful candy",
+  "subtitle": "100 original candy puzzles",
   "order": 7,
-  "status": "preview",
+  "status": "playable",
   "defaultPrice": 20,
-  "cover": "assets/cover.svg"
+  "cover": "assets/cover.webp",
+  "version": "3.0.0",
+  "engine": "phaser",
+  "orientation": "any",
+  "protocol": "iqplaybox-game/1",
+  "vendor": "assets/phaser.min.js",
+  "vendorLicense": "assets/PHASER-LICENSE.txt"
 }
