@@ -1,10 +1,16 @@
 {
   "id": "puppy-rescue",
-  "name": "Puppy Rescue",
+  "name": "Puppy Save",
   "category": "adventure",
-  "subtitle": "Protect the puppy",
+  "subtitle": "24 original physics rescue puzzles",
   "order": 6,
-  "status": "preview",
+  "status": "playable",
   "defaultPrice": 10,
-  "cover": "assets/cover.webp"
+  "cover": "assets/cover.webp",
+  "version": "6.0.0",
+  "protocol": "iqplaybox-game/1",
+  "engine": "matter-canvas",
+  "orientation": "any",
+  "vendor": "assets/matter.min.js",
+  "vendorLicense": "assets/MATTER-LICENSE.txt"
 }

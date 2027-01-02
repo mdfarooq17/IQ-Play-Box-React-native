@@ -594,3 +594,51 @@ test('Bubble saves coexist independently across profiles and SQLite reopen',asyn
   await saveProfiles(db,removeProfile(await loadProfiles(db),'b'));
   assert.equal((await db.execute("SELECT * FROM game_progress WHERE game='bubbles'")).rows.length,1);
 });
+
+import {validPuppy} from '../gameStore.ts';
+const puppyState=()=>({version:1,screen:'draw',level:1,stars:Array(24).fill(0),hint:false,usedHint:false});
+test('Puppy validates exact 24-level checkpoint, identity, lifecycle and capped QA reward',()=>{
+  const session={sessionId:'puppy-session',gameId:'puppy-rescue',protocol:'iqplaybox-game/1',count:24,testRewards:true,lifecycleAck:true};
+  const recv=receiver(session),send=(type,messageId,payload,over={})=>recv(JSON.stringify({...session,type,messageId:String(messageId),payload,...over}));
+  const state=puppyState(),lost={...state,screen:'lost'};
+  assert.equal(validPuppy(state,23),false);
+  for(const invalid of [null,[],{...state,level:25},{...state,stars:[0]},{...state,stars:Array(24).fill(4)},
+    {...state,hint:true},{...state,owner:'fake'},{...state,screen:'menu',usedHint:true},{...state,screen:'run'}])
+    assert.equal(validPuppy(invalid,24),false);
+  assert.equal(send('GAME_READY',1,{}),'ready');
+  const ack={paused:false,hostMessageId:'1'};
+  assert.equal(send('HOST_STATE_ACK',2,ack,{gameId:'bus-jam'}),null);
+  assert.deepEqual(send('HOST_STATE_ACK',2,ack),{kind:'host-state-ack',...ack});
+  assert.deepEqual(send('CHECKPOINT_SAVE',3,state),state);
+  assert.equal(send('TEST_REWARD_REQUEST',4,{reason:'hint'}),null);
+  assert.deepEqual(send('CHECKPOINT_SAVE',4,lost),lost);
+  assert.equal(send('TEST_REWARD_REQUEST',5,{reason:'revive'}),null);
+  assert.deepEqual(send('TEST_REWARD_REQUEST',5,{reason:'hint'}),{kind:'test-reward',reason:'hint'});
+  assert.deepEqual(send('TEST_REWARD_REQUEST',6,{reason:'hint'}),{kind:'test-reward',reason:'hint'});
+  assert.equal(send('TEST_REWARD_REQUEST',7,{reason:'hint'}),null);
+  assert.deepEqual(send('CHECKPOINT_SAVE',7,lost),lost);
+  assert.equal(send('TEST_REWARD_REQUEST',8,{reason:'hint'}),null);
+  assert.deepEqual(send('CHECKPOINT_SAVE',8,state),state);
+  assert.deepEqual(send('CHECKPOINT_SAVE',9,lost),lost);
+  assert.deepEqual(send('TEST_REWARD_REQUEST',10,{reason:'hint'}),{kind:'test-reward',reason:'hint'});
+  const production=receiver({...session,testRewards:false});
+  const p=(type,messageId,payload)=>production(JSON.stringify({...session,type,messageId:String(messageId),payload}));
+  assert.equal(p('GAME_READY',1,{}),'ready');assert.deepEqual(p('CHECKPOINT_SAVE',2,lost),lost);
+  assert.equal(p('TEST_REWARD_REQUEST',3,{reason:'hint'}),null);
+});
+test('Puppy best stars and selected level/hint persist per profile alongside previous games',async t=>{
+  const db=await setup(t),a={...puppyState(),level:2,hint:true,usedHint:true};a.stars[0]=3;
+  assert.equal(await restoreGame(db,'puppy-rescue',24),null);
+  await saveGame(db,'a','puppy-rescue',a);await saveGame(db,'a','candy-pop',candyState());
+  db.reopen();assert.deepEqual(await restoreGame(db,'puppy-rescue',24),a);
+  assert.deepEqual(await restoreGame(db,'candy-pop',100),candyState());
+  await saveProfiles(db,selectProfile(await loadProfiles(db),'b'));
+  assert.equal(await restoreGame(db,'puppy-rescue',24),null);
+  const b={...puppyState(),level:24,screen:'lost'};
+  await saveGame(db,'a','puppy-rescue',b);await saveGame(db,'b','puppy-rescue',b);
+  db.reopen();assert.deepEqual(await restoreGame(db,'puppy-rescue',24),b);
+  await saveProfiles(db,selectProfile(await loadProfiles(db),'a'));
+  assert.deepEqual(await restoreGame(db,'puppy-rescue',24),a);
+  await saveProfiles(db,removeProfile(await loadProfiles(db),'b'));
+  assert.equal((await db.execute("SELECT * FROM game_progress WHERE game='puppy-rescue'")).rows.length,1);
+});
