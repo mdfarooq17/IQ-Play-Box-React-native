@@ -3,14 +3,14 @@ import re
 import subprocess
 import struct
 import time
-import xml.etree.ElementTree as ET
+from android_ui_dump import fresh_nodes
 from pathlib import Path
 
 screens = Path('screens')
 screens.mkdir(exist_ok=True)
 
 def shell(*args):
-    return subprocess.check_output(['adb','shell',*map(str,args)],timeout=30)
+    return subprocess.check_output(['adb','shell',*map(str,args)],timeout=30,stderr=subprocess.STDOUT)
 
 def capture(name):
     time.sleep(1)
@@ -31,8 +31,7 @@ def board_pixel():
     return x,y,rgb
 
 def dump():
-    shell('uiautomator','dump','/sdcard/ui.xml')
-    return list(ET.fromstring(shell('cat','/sdcard/ui.xml')).iter('node'))
+    return fresh_nodes(shell,'/sdcard/ui.xml')
 
 def absent(label):
     for node in dump():
@@ -66,7 +65,7 @@ if b'mInputShown=true' in shell('dumpsys','input_method'):
 find('6–8 years')
 find('Start playing')
 find('Home',False)
-find('15 games',False)
+find('16 games',False)
 absent('Favorites')
 absent('Glow Grid play free')
 capture('home')
@@ -187,7 +186,7 @@ find('‹ Exit');find('Play free',False);shell('input','keyevent','4');find('Hom
 for size,density,label in [('720x1280','360','small-phone'),('1080x1920','240','tablet')]:
     shell('wm','size',size);shell('wm','density',density)
     time.sleep(3)
-    find('15 games',False)
+    find('16 games',False)
     _,_,_,heading_bottom=map(int,re.findall(r'\d+',find('All games',False)))
     _,dock_top,_,_=map(int,re.findall(r'\d+',find('Home',False)))
     assert heading_bottom < dock_top, ('catalog heading not above navigation',label,heading_bottom,dock_top)

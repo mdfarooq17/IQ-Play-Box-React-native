@@ -1,10 +1,14 @@
 {
   "id": "traffic",
-  "name": "Traffic Tangle",
+  "name": "Traffic Escape",
   "category": "strategy",
-  "subtitle": "Clear the traffic jam",
+  "subtitle": "100 road puzzles across ten destinations",
   "order": 11,
-  "status": "preview",
+  "status": "playable",
   "defaultPrice": 15,
-  "cover": "assets/cover.webp"
+  "cover": "assets/cover.webp",
+  "version": "9.0.0",
+  "engine": "html5",
+  "orientation": "any",
+  "protocol": "iqplaybox-game/1"
 }

@@ -423,3 +423,78 @@ test('Candy Pop profile saves coexist with flat Arrow Escape and Arrowbud, resto
   assert.deepEqual(await restoreGame(db,'candy-pop',100),sam);
   assert.equal((await db.execute("SELECT * FROM game_progress WHERE game='candy-pop'")).rows.length,1);
 });
+
+test('Traffic Escape and Bus Jam receiver bounds and optional test reward rules are separate',()=>{
+  const tr={version:1,screen:'game',level:1,stars:'0'.repeat(100),removed:[0],lives:3,hints:0,heartAds:0,hintAds:0,sound:true};
+  const bus={version:1,screen:'game',level:1,stars:'0'.repeat(100),gone:[0],stands:[null,null,null,null],hearts:0,heartUsed:false,extra:false,wrong:3,sound:true};
+  function connect(gameId,testRewards=true){
+    const session={sessionId:'puzzle-a',gameId,protocol:'iqplaybox-game/1',count:100,testRewards};
+    const recv=receiver(session);assert.equal(recv(JSON.stringify({...session,type:'GAME_READY',messageId:'1'})),'ready');
+    return (payload,messageId='2',type='CHECKPOINT_SAVE',patch={})=>recv(JSON.stringify({...session,type,messageId,payload,...patch}));
+  }
+  let recv=connect('traffic');
+  for(const state of [bus,{...tr,removed:[5]},{...tr,removed:[0,0]},{...tr,hints:4},{...tr,diamondCredit:5}])assert.equal(recv(state),null);
+  assert.equal(recv({reason:'hint'},'2','TEST_REWARD_REQUEST'),null);
+  assert.deepEqual(recv(tr),tr);
+  assert.equal(recv({reason:'revive'},'3','TEST_REWARD_REQUEST'),null);
+  assert.deepEqual(recv({reason:'hint'},'3','TEST_REWARD_REQUEST'),{kind:'test-reward',reason:'hint'});
+  assert.deepEqual(recv({...tr,hints:2,hintAds:1},'4'),{...tr,hints:2,hintAds:1});
+  assert.equal(recv({reason:'hint'},'5','TEST_REWARD_REQUEST'),null);
+  recv=connect('traffic',false);assert.deepEqual(recv(tr),tr);
+  assert.equal(recv({reason:'hint'},'3','TEST_REWARD_REQUEST'),null);
+
+  recv=connect('bus-jam');
+  for(const state of [tr,{...bus,gone:[5]},{...bus,stands:[[1,6],null,null,null]},{...bus,stands:[[0,0],null,null,null]},{...bus,wrong:0},{...bus,diamondCredit:5}])assert.equal(recv(state),null);
+  assert.deepEqual(recv(bus),bus);
+  assert.equal(recv({reason:'hint'},'3','TEST_REWARD_REQUEST'),null);
+  assert.deepEqual(recv({reason:'revive'},'3','TEST_REWARD_REQUEST'),{kind:'test-reward',reason:'revive'});
+  const once={...bus,hearts:1,heartUsed:true};assert.deepEqual(recv(once,'4'),once);
+  assert.equal(recv({reason:'revive'},'5','TEST_REWARD_REQUEST'),null);
+  const full={...once,gone:[],stands:[[0,1],[1,1],[2,1],[3,1]]};
+  assert.deepEqual(recv(full,'5'),full);
+  assert.deepEqual(recv({reason:'revive'},'6','TEST_REWARD_REQUEST'),{kind:'test-reward',reason:'revive'});
+  const extra={...full,extra:true,stands:[...full.stands,null]};assert.deepEqual(recv(extra,'7'),extra);
+  assert.equal(recv({reason:'revive'},'8','TEST_REWARD_REQUEST'),null);
+});
+
+test('Traffic and Bus game saves remain independent across profile and cold database reopen',async t=>{
+  const db=await setup(t);
+  const traffic={version:1,screen:'game',level:1,stars:'0'.repeat(100),removed:[0],lives:3,hints:3,heartAds:0,hintAds:0,sound:true};
+  const bus={version:1,screen:'game',level:1,stars:'0'.repeat(100),gone:[0],stands:[null,null,null,null],hearts:3,heartUsed:false,extra:false,wrong:0,sound:true};
+  assert.equal(await restoreGame(db,'traffic',100),null);
+  await saveGame(db,'a','traffic',traffic);await saveGame(db,'a','bus-jam',bus);
+  await saveGame(db,'a','candy-pop',candyState());db.reopen();
+  assert.deepEqual(await restoreGame(db,'traffic',100),traffic);
+  assert.deepEqual(await restoreGame(db,'bus-jam',100),bus);
+  assert.deepEqual(await restoreGame(db,'candy-pop',100),candyState());
+  await saveProfiles(db,selectProfile(await loadProfiles(db),'b'));
+  assert.equal(await restoreGame(db,'traffic',100),null);assert.equal(await restoreGame(db,'bus-jam',100),null);
+  const other={...traffic,level:100,removed:[2,3]};
+  await saveGame(db,'a','traffic',other);await saveGame(db,'b','traffic',other);db.reopen();
+  assert.deepEqual(await restoreGame(db,'traffic',100),other);
+  await saveProfiles(db,selectProfile(await loadProfiles(db),'a'));
+  assert.deepEqual(await restoreGame(db,'traffic',100),traffic);
+  assert.deepEqual(await restoreGame(db,'bus-jam',100),bus);
+  await saveProfiles(db,removeProfile(await loadProfiles(db),'b'));
+  assert.equal((await db.execute("SELECT * FROM game_progress WHERE game='traffic'")).rows.length,1);
+});
+
+test('Opt-in lifecycle ACK is strictly session/game/id scoped; old games cannot use it',()=>{
+  const session={sessionId:'life-a',gameId:'traffic',protocol:'iqplaybox-game/1',count:100,lifecycleAck:true};
+  const recv=receiver(session);
+  const send=(type,messageId,payload={},patch={})=>recv(JSON.stringify({...session,type,messageId,payload,...patch}));
+  assert.equal(send('GAME_READY','1'),'ready');
+  for(const p of [{paused:false,hostMessageId:1},{paused:false,hostMessageId:'0'},
+      {paused:false,hostMessageId:'01'},{paused:0,hostMessageId:'1'},{paused:false,hostMessageId:'1',wallet:5}]){
+    assert.equal(send('HOST_STATE_ACK','2',p),null);
+  }
+  assert.equal(send('HOST_STATE_ACK','2',{paused:false,hostMessageId:'1'},{sessionId:'other'}),null);
+  assert.equal(send('HOST_STATE_ACK','2',{paused:false,hostMessageId:'1'},{gameId:'bus-jam'}),null);
+  const ack={paused:false,hostMessageId:'1'};
+  assert.deepEqual(send('HOST_STATE_ACK','2',ack),{kind:'host-state-ack',...ack});
+  assert.equal(send('HOST_STATE_ACK','2',ack),null,'duplicate replay does not change native state');
+  assert.deepEqual(send('HOST_STATE_ACK','3',{paused:true,hostMessageId:'2'}),{kind:'host-state-ack',paused:true,hostMessageId:'2'});
+  const old={...session,gameId:'arrow-escape',count:30};const oldRecv=receiver(old);
+  assert.equal(oldRecv(JSON.stringify({...old,type:'GAME_READY',messageId:'1'})),'ready');
+  assert.equal(oldRecv(JSON.stringify({...old,type:'HOST_STATE_ACK',messageId:'2',payload:ack})),null);
+});
