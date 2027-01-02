@@ -35,6 +35,14 @@ function SessionHost({game,owner,db,onExit,bundle}:Props&{bundle:Bundle}) {
   const writes = useRef(Promise.resolve());
   const leaving = useRef(false);
   const rewardPending = useRef(false);
+  const openedAt = useRef(Date.now());
+  const trace = useCallback((stage:string)=>{
+    // QA-only startup milestones; never log profiles, checkpoint content or URLs.
+    if(FREE_PLAY_TEST_MODE) console.info('[IQPlayBox QA] '+session.gameId+' '+stage+' '+(Date.now()-openedAt.current)+'ms');
+  },[session.gameId]);
+  const fail = useCallback((reason:string)=>{
+    if(!leaving.current){trace('failed:'+reason);setFailed(true);}
+  },[trace]);
   const send = useCallback((type:string,payload:object={})=>{
     if (!leaving.current) web.current?.postMessage(JSON.stringify({...session,messageId:String(++sent.current),type,payload}));
   },[session]);
@@ -51,30 +59,33 @@ function SessionHost({game,owner,db,onExit,bundle}:Props&{bundle:Bundle}) {
     let active = true;
     restoreGame(db,session.gameId,session.count).then(saved => {
       if (active) {
+        trace('checkpoint-restored');
         setSource({html:bundle.html.replace('__CONFIG__',JSON.stringify({...session,saved}).replace(/</g,'\\u003c'))});
       }
-    }).catch(() => {if(active)setFailed(true);});
+    }).catch(() => {if(active)fail('checkpoint-restore');});
     const app = AppState.addEventListener('change', state => {
       if (state !== 'active') {setPaused(true);}
     });
     const back = BackHandler.addEventListener('hardwareBackPress',exit);
     const splashTimer = setTimeout(()=>setMinSplash(true),850);
     return () => {active=false; app.remove(); back.remove(); clearTimeout(splashTimer);};
-  },[db,session,exit,bundle]);
+  },[db,session,exit,bundle,trace,fail]);
 
   useEffect(() => {
     if (!ready) {
-      const timer = setTimeout(() => setFailed(true),12000);
+      // Don't consume the actual WebView startup budget while waiting for local SQLite.
+      const timer = setTimeout(() => fail(source?'bridge-ready-timeout':'checkpoint-restore-timeout'),source?30000:12000);
       return () => clearTimeout(timer);
     }
     if(minSplash) send(paused ? 'HOST_PAUSE' : 'HOST_RESUME');
-  },[ready,minSplash,paused,send]);
+  },[ready,minSplash,paused,send,source,fail]);
 
   function message(raw:string) {
     if (leaving.current || failed) {return;}
     const event = receive(raw);
-    if (event === 'ready') {setReady(true);}
-    else if (event === 'failed') {setFailed(true);}
+    if(!event&&!ready)trace('bridge-message-rejected-before-ready');
+    if (event === 'ready') {trace('bridge-ready');setReady(true);}
+    else if (event === 'failed') {fail('game-error');}
     else if (event && 'kind' in event && event.kind==='test-reward') {
       if(rewardPending.current){return;}
       rewardPending.current=true;
@@ -85,7 +96,7 @@ function SessionHost({game,owner,db,onExit,bundle}:Props&{bundle:Bundle}) {
       ],{cancelable:false});
     } else if (event && typeof event==='object' && !('kind' in event)) {
       writes.current = writes.current.then(() => saveGame(db,owner,session.gameId,event))
-        .catch(() => setFailed(true));
+        .catch(() => fail('checkpoint-save'));
     }
   }
 
@@ -106,8 +117,9 @@ function SessionHost({game,owner,db,onExit,bundle}:Props&{bundle:Bundle}) {
             setBuiltInZoomControls={false} setDisplayZoomControls={false} scalesPageToFit={false}
             bounces={false} overScrollMode="never" scrollEnabled={false}
             onMessage={event => message(event.nativeEvent.data)}
-            onError={() => setFailed(true)} onContentProcessDidTerminate={() => setFailed(true)}
-            onRenderProcessGone={() => setFailed(true)} />}
+            onLoadStart={()=>trace('web-load-start')} onLoadEnd={()=>trace('web-load-end')}
+            onError={()=>fail('web-load-error')} onContentProcessDidTerminate={()=>fail('content-process-terminated')}
+            onRenderProcessGone={()=>fail('renderer-process-gone')} />}
           {(failed || !ready || !minSplash || paused || closing) && <View style={styles.cover}>
             {!failed&&!closing&&(!ready||!minSplash) && <>
               <Image source={game.cover} style={styles.splashImage} resizeMode="cover"/>

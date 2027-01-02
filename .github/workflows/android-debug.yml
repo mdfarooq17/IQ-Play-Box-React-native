@@ -118,6 +118,10 @@ jobs:
           adb shell svc wifi disable
           adb shell svc data disable
           adb install IQ-Play-Box-preview.apk
+          mkdir -p screens
+          # Preserve startup reasons and framebuffer on test failure; do not
+          # suppress the test exit status. All data is a synthetic CI profile.
+          trap 'rc=$?; if [ "$rc" -ne 0 ]; then timeout 15 adb exec-out screencap -p > screens/failure.png || true; timeout 15 adb logcat -d -s ReactNativeJS AndroidRuntime chromium > screens/failure-logcat.txt || true; timeout 15 adb shell dumpsys activity activities > screens/failure-foreground.txt || true; fi; exit "$rc"' EXIT
           python3 Scripts/test_android_ui_dump.py
           if [ '${{ matrix.suite }}' = 'legacy' ]; then
             python3 Scripts/android-ui.py
@@ -129,5 +133,5 @@ jobs:
         if: always()
         with:
           name: android-ui-${{ matrix.suite }}
-          path: screens/*.png
+          path: screens/*
           retention-days: 7
