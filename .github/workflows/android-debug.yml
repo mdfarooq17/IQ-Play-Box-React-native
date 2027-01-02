@@ -28,6 +28,7 @@ on:
       - 'Scripts/traffic-android-ui.py'
       - 'Scripts/bus-android-ui.py'
       - 'Scripts/bubble-android-ui.py'
+      - 'Scripts/puppy-android-ui.py'
 
 permissions:
   contents: read
@@ -65,6 +66,8 @@ jobs:
           node Games/bubbles/test_model.mjs
           node Games/bubbles/test_contract.mjs
           CHROMIUM_PATH=$(command -v google-chrome) "$RUNNER_TEMP/game-test/bin/python" Games/bubbles/test_offline.py IQ-Play-Box-App/src/gameBundle.ts
+          node Games/puppy-rescue/test_physics.cjs
+          CHROMIUM_PATH=$(command -v google-chrome) "$RUNNER_TEMP/game-test/bin/python" Games/puppy-rescue/test_offline.py IQ-Play-Box-App/src/gameBundle.ts
       - name: Build standalone test APK with template signing
         working-directory: IQ-Play-Box-App/android
         run: |
@@ -96,7 +99,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [legacy, traffic, bus, bubble]
+        suite: [legacy, traffic, bus, bubble, puppy]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -121,7 +124,7 @@ jobs:
           # Use Mesa software rendering for standalone game suites to avoid intermittent SwiftShader emulator failures.
           # Keep all gameplay, visual, accessibility and profile assertions unchanged.
           gpu=swiftshader
-          if [ '${{ matrix.suite }}' = bus ] || [ '${{ matrix.suite }}' = bubble ] || [ '${{ matrix.suite }}' = traffic ]; then gpu=lavapipe; fi
+          if [ '${{ matrix.suite }}' = bus ] || [ '${{ matrix.suite }}' = bubble ] || [ '${{ matrix.suite }}' = traffic ] || [ '${{ matrix.suite }}' = puppy ]; then gpu=lavapipe; fi
           emulator -avd iqtest -no-window -no-audio -no-snapshot -no-boot-anim -gpu "$gpu" > /tmp/emu.log 2>&1 &
           timeout 360 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail /tmp/emu.log; exit 1; }
           timeout 60 bash -c 'until adb shell getprop init.svc.bootanim 2>/dev/null | grep -q stopped; do sleep 2; done'
@@ -143,8 +146,10 @@ jobs:
             python3 Scripts/traffic-android-ui.py
           elif [ '${{ matrix.suite }}' = bus ]; then
             python3 Scripts/bus-android-ui.py
-          else
+          elif [ '${{ matrix.suite }}' = bubble ]; then
             python3 Scripts/bubble-android-ui.py
+          elif [ '${{ matrix.suite }}' = puppy ]; then
+            python3 Scripts/puppy-android-ui.py
           fi
       - uses: actions/upload-artifact@v4
         if: always()

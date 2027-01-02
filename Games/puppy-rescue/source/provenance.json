@@ -1,0 +1,42 @@
+{
+  "original": "Puppy-Save-V6.html",
+  "size": 687356,
+  "sha256": "50229c5cc281af39b93ffebdcdc8e388009b9af64ae85bdaa613de6ced5f0ff6",
+  "vendor": "Matter.js 0.20.0 bundled by original source",
+  "vendorSha256": "d2ca1457758e928e882f433e353e02582b0a681da5574024df138c2d28eb70b7",
+  "art": [
+    {
+      "sourceKey": "dogUrl",
+      "bytes": 66842,
+      "width": 576,
+      "height": 432,
+      "sha256": "5c79759b770a3e6fb12e228eb36b7d83c51b049f25ac8c81da91abcd588cb10e",
+      "frames": 12
+    },
+    {
+      "sourceKey": "hiveUrl",
+      "bytes": 163572,
+      "width": 768,
+      "height": 640,
+      "sha256": "dc1862d83ca991ea84fdd96d4171d46a485b702300ed9611167bee8e7831ec62",
+      "frames": 30
+    },
+    {
+      "sourceKey": "beeUrl",
+      "bytes": 16664,
+      "width": 216,
+      "height": 144,
+      "sha256": "56df2461026a132fe9f70b4d71d5ab12d82a617557b6fc8e77289ecc400aefc3",
+      "frames": 6
+    },
+    {
+      "sourceKey": "bgUrl",
+      "bytes": 158874,
+      "width": 941,
+      "height": 1672,
+      "sha256": "8a0db007dd4221aa01b83d197ea2e7c31c5c299f3de3109fef33453eb483fcd6",
+      "frames": 1
+    }
+  ],
+  "legacyComparison": "GitHub dog-rescue is older 18-level version; user IQ-Play-Box-v2.3-Source.zip is matching V6 24-level campaign with resized WebP art."
+}

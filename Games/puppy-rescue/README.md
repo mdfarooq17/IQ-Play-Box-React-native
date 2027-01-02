@@ -1,3 +1,13 @@
-# Puppy Rescue
+# Puppy Save V6 — current isolated migration
 
-Protect the puppy. Catalog preview only. This folder owns its manifest and cover. When porting the game, add its own index.html, gameplay scripts, styles, assets and level data here. Verify offline play and register the host before marking it playable.
+Recovered from Muhammad Farooq's original uploaded `Puppy-Save-V6.html`; exact source hash and artwork provenance in `source/provenance.json`. The matching older IQ Play Box v2.3 archive contains a resized version of the same 24-level campaign; current legacy repository dog-rescue is an earlier 18-level variant. The bundled 12-frame original puppy eye-blink WebP atlas, 30-frame hive, 6-frame bee atlas and background are byte-identical to the supplied V6 HTML. No standalone eye GIF was available in that source; no artwork was recreated. Matter.js 0.20.0 was supplied inside the original and its MIT license is retained. Existing catalog cover is preserved.
+
+Original physics, unlimited wall-aware continuous freehand, dynamic bee swarm, thorns/water, authored terrain, multiple/suspended puppy puzzles, hint trajectories, theme, animations and scoring are retained. Original timing retained: levels 1–3 last four seconds and levels 4–24 last five seconds. All 24 authored solutions verified at their original durations.
+
+No external URLs, ad SDK, invented ad, or localStorage. Profile-scoped durable host checkpoint stores best stars, selected level, menu/drawing/lost screen and hint state. Same-WebView pause freezes time and physics. Cold reopen restores selected puzzle and hint state, but intentionally restarts an uncompleted four- or five-second attempt; no claim is made that the complete rigid-body world or in-progress ink is persisted. Original hints are free. An optional host-authorized **test-only** hint preview exists solely for bridge QA, only after actual loss and capped at two explicit preview attempts; no production ad request or purchase.
+
+The enclosing native host owns splash, profile storage, lifecycle, catalog and monetization. Manifest is playable in the isolated native integration branch only; Android native verification gates any merge.
+
+## Verification
+
+`node test_physics.cjs` tests authored solutions, blocked wall continuation and open-gap failure, and verifies original art hashes. To test the exact application-generated HTML (generate a temporary bundle from this isolated native QA branch): `node Scripts/bundle-game.mjs /tmp/puppy-bundles.ts`. Then run `CHROMIUM_PATH=/path/to/chromium python Games/puppy-rescue/test_offline.py /tmp/puppy-bundles.ts`. Tests drive real touch gameplay, original four-/five-second win/loss, host pause/resume, profile restoration and test reward denial/approval, 24 selectable levels, small portrait/landscape, offline network isolation. The independent Android CI lane exercises real touches and native profile storage; physical handset hardware remains unverified.

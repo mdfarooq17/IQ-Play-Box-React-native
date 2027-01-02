@@ -111,7 +111,20 @@ export function validBubble(state:unknown,count:number):state is BubbleCheckpoin
   return true;
 }
 
-export type Checkpoint = GlowCheckpoint | ArrowCheckpoint | ArrowbudCheckpoint | CandyCheckpoint | TrafficCheckpoint | BusCheckpoint | BubbleCheckpoint;
+export type PuppyCheckpoint = {
+  version:1;level:number;screen:'menu'|'draw'|'lost';stars:number[];
+  hint:boolean;usedHint:boolean;
+};
+export function validPuppy(state:unknown,count:number):state is PuppyCheckpoint{
+  if(count!==24||!object(state)||!exact(state,['version','level','screen','stars','hint','usedHint']))return false;
+  return state.version===1&&int(state.level,1,24)&&
+    (state.screen==='menu'||state.screen==='draw'||state.screen==='lost')&&
+    Array.isArray(state.stars)&&state.stars.length===24&&state.stars.every(n=>int(n,0,3))&&
+    typeof state.hint==='boolean'&&typeof state.usedHint==='boolean'&&
+    (!state.hint||state.usedHint)&&(state.screen!=='menu'||(!state.hint&&!state.usedHint));
+}
+
+export type Checkpoint = GlowCheckpoint | ArrowCheckpoint | ArrowbudCheckpoint | CandyCheckpoint | TrafficCheckpoint | BusCheckpoint | BubbleCheckpoint | PuppyCheckpoint;
 // Immutable lengths of the 40 versioned offline boards (verified against levels.json in tests).
 const arrowbudCounts = [10, 18, 24, 48, 66, 90, 119, 115, 171, 129, 167, 137, 120, 128, 156, 134, 172, 115, 130, 109, 277, 164, 262, 167, 181, 206, 288, 183, 248, 177, 209, 248, 295, 228, 245, 303, 305, 301, 283, 365];
 
@@ -260,6 +273,7 @@ function validCandy(state:any,count:number):state is CandyCheckpoint {
 
 function valid(state: any, gameId:string, count: number): state is Checkpoint {
   if(gameId==='bubbles') return validBubble(state,count);
+  if(gameId==='puppy-rescue') return validPuppy(state,count);
   if(gameId==='traffic') return validTraffic(state,count);
   if(gameId==='bus-jam') return validBus(state,count);
   if(gameId==='candy-pop') return validCandy(state,count);
@@ -298,6 +312,7 @@ export function receiver(session: Session) {
   let candyState:CandyCheckpoint|null=null;
   let trafficState:TrafficCheckpoint|null=null;
   let busState:BusCheckpoint|null=null;
+  let puppyState:PuppyCheckpoint|null=null,puppyRewards=0;
   return (raw: string): 'ready' | 'failed' | TestReward | HostStateAck | Checkpoint | null => {
     if (typeof raw !== 'string' || raw.length > (session.gameId==='candy-pop'?2048:1024)) {return null;}
     let msg;
@@ -306,7 +321,7 @@ export function receiver(session: Session) {
         msg.protocol !== session.protocol || msg.messageId !== String(last+1)) {return null;}
     if (!last && msg.type === 'GAME_READY') {last++; return 'ready';}
     if (msg.type === 'GAME_ERROR') {last++; return 'failed';}
-    if(last&&session.lifecycleAck===true&&['traffic','bus-jam','bubbles'].includes(session.gameId)&&msg.type==='HOST_STATE_ACK'&&
+    if(last&&session.lifecycleAck===true&&['traffic','bus-jam','bubbles','puppy-rescue'].includes(session.gameId)&&msg.type==='HOST_STATE_ACK'&&
        msg.payload&&Object.keys(msg.payload).length===2&&typeof msg.payload.paused==='boolean'&&
        typeof msg.payload.hostMessageId==='string'&&/^[1-9]\d{0,8}$/.test(msg.payload.hostMessageId)){
       last++;return {kind:'host-state-ack',paused:msg.payload.paused,hostMessageId:msg.payload.hostMessageId};
@@ -316,6 +331,10 @@ export function receiver(session: Session) {
       if(session.gameId==='candy-pop') candyState=msg.payload as CandyCheckpoint;
       if(session.gameId==='traffic') trafficState=msg.payload as TrafficCheckpoint;
       if(session.gameId==='bus-jam') busState=msg.payload as BusCheckpoint;
+      if(session.gameId==='puppy-rescue'){
+        puppyState=msg.payload as PuppyCheckpoint;
+        if(puppyState.screen!=='lost') puppyRewards=0;
+      }
       return msg.payload;
     }
     if(last&&msg.type==='TEST_REWARD_REQUEST'&&msg.payload&&Object.keys(msg.payload).length===1){
@@ -329,7 +348,10 @@ export function receiver(session: Session) {
         ((reason==='revive'&&trafficState.lives===0&&trafficState.heartAds<2)||(reason==='hint'&&trafficState.hints===0&&trafficState.hintAds<2));
       const busReward=session.gameId==='bus-jam'&&session.testRewards===true&&busState?.screen==='game'&&
         reason==='revive'&&((busState.hearts===0&&!busState.heartUsed)||(!busState.extra&&busState.stands.every(v=>v!==null)));
-      if(arrowReward||candyReward||trafficReward||busReward){last++;return {kind:'test-reward',reason};}
+      const puppyReward=session.gameId==='puppy-rescue'&&session.testRewards===true&&reason==='hint'&&
+        puppyState?.screen==='lost'&&puppyRewards<2;
+      if(puppyReward)puppyRewards++;
+      if(arrowReward||candyReward||trafficReward||busReward||puppyReward){last++;return {kind:'test-reward',reason};}
     }
     return null;
   };

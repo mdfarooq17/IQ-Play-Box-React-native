@@ -1,0 +1,3 @@
+*{box-sizing:border-box}body{margin:0;background:#492c21}#host{max-width:660px;margin:auto;height:100vh;height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:#fff0bf}@media(orientation:landscape){#host{max-width:none}}
+html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
+#host{height:100%;height:100dvh;overflow:hidden}
