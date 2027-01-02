@@ -39,6 +39,25 @@ def create_player(name):
     find('Start playing',tap=True)
     find('Home')
 
+def wait_host_view(game_id,baseline,timeout=40):
+    # Never run uiautomator against a cold, half-created WebView. This waits
+    # only for the genuine QA handshake and load milestones; it does not read
+    # board data or skip any subsequent real UI/gameplay assertion.
+    tag='[IQPlayBox QA] '+game_id+' '
+    deadline=time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        log=shell('logcat','-d','-s','ReactNativeJS').decode(errors='replace')
+        if log.count(tag+'failed:')>baseline.count(tag+'failed:'):
+            capture('host-failed')
+            raise AssertionError('Native game startup failure: '+game_id)
+        if (log.count(tag+'bridge-ready ' )>baseline.count(tag+'bridge-ready ') and
+            log.count(tag+'web-load-end ')>baseline.count(tag+'web-load-end ')):
+            time.sleep(1.5)
+            return
+        time.sleep(.5)
+    capture('host-ready-timeout')
+    raise AssertionError('No fresh native load and bridge ready for '+game_id)
+
 def open_game(game,search):
     find('Search games',tap=True)
     shell('input','text',search)
@@ -46,7 +65,9 @@ def open_game(game,search):
     if b'mInputShown=true' in shell('dumpsys','input_method'):
         shell('input','keyevent','4')
     find(game+' play free',tap=True)
+    baseline=shell('logcat','-d','-s','ReactNativeJS').decode(errors='replace')
     find('Play free',tap=True)
+    wait_host_view('traffic' if search=='Traffic' else 'bus-jam',baseline)
     find('Pause')
 
 def leave_game():

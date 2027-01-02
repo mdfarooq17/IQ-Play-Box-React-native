@@ -20,11 +20,12 @@ function make(game,saved=null){
       addEventListener(type,fn){this[type]=fn},getBoundingClientRect:()=>({left:0,top:0,width:420,height:520})};
    nodes.set(id,n);return n;
  };
- const document={getElementById:node,createElement:()=>node('node-'+Math.random()),body:{inert:false},addEventListener(type,fn){listeners.set(type,fn)}};
+ const document={readyState:'complete',getElementById:node,createElement:()=>node('node-'+Math.random()),body:{inert:false},addEventListener(type,fn){listeners.set(type,fn)}};
  const ctx=vm.createContext({console,document,performance:{now:()=>0},requestAnimationFrame:fn=>frames.push(fn),ReactNativeWebView:{postMessage:x=>msgs.push(JSON.parse(x))},addEventListener:noop,Math,config:{protocol:'iqplaybox-game/1',sessionId:'unit',gameId:game,count:100,saved},levels:Array.from({length:100},(_,i)=>({id:i+1})),setTimeout:noop,clearTimeout:noop});
  ctx.window=ctx;
  vm.runInContext(bridge+'\n'+getCode(game),ctx,{timeout:120000});
  const context={eval:(s,timeout=180000)=>vm.runInContext(s,ctx,{timeout}),msgs,nodes,frames,send(type,messageId,payload={}){listeners.get('message')({data:JSON.stringify({protocol:'iqplaybox-game/1',sessionId:'unit',gameId:game,messageId:String(messageId),type,payload})})}};
+ for(let i=0;!msgs.length&&i<5;i++){const callbacks=frames.splice(0);callbacks.forEach(fn=>fn(i*20));}
  assert.equal(msgs[0].type,'GAME_READY');
  context.send('HOST_RESUME',1);
  assert.equal(msgs.at(-1).type,'CHECKPOINT_SAVE');

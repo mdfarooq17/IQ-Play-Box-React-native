@@ -66,9 +66,18 @@ function hydrate(s){
  else if(slots.every(v=>v&&v.state==='stand')&&!slots.some(v=>v.color===queue[0]))fail();
  draw();
 }
+// Keep the native splash until the functional document is initialized and painted.
+document.body.inert=true;
 hydrate(config.saved);
-sdk=window.IQPlayBox(config,{pause(value){hostPaused=value;document.body.inert=value;if(value)stopSound()}});
-document.body.inert=true;save();
+function connectAfterPaint(){
+ if(sdk)return;
+ if(!(!$('game').classList.contains('hide')?$('title').innerHTML.includes('LEVEL '):$('play').textContent.startsWith('PLAY LEVEL ')&&$('levels').children.length===100))throw Error('Game UI did not initialize');
+ sdk=window.IQPlayBox(config,{pause(value){hostPaused=value;document.body.inert=value;if(value)stopSound()}});
+ save();
+}
+function waitForInitialPaint(){requestAnimationFrame(()=>requestAnimationFrame(connectAfterPaint))}
+if(document.readyState==='complete')waitForInitialPaint();
+else window.addEventListener('load',waitForInitialPaint,{once:true});
 requestAnimationFrame(loop);
 
 

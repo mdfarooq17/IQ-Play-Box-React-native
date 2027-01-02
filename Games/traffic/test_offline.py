@@ -37,7 +37,11 @@ def boot(browser,game,saved=None):
     page.goto('about:blank')
     page.evaluate("window.msgs=[];window.ReactNativeWebView={postMessage:x=>msgs.push(JSON.parse(x))}")
     page.set_content(bundled(game,saved))
+    wait(page,"msgs[0]?.type==='GAME_READY'",timeout=10000)
     assert page.evaluate("msgs[0]?.type")=='GAME_READY',errors
+    if saved is None:
+        assert page.locator('#play').inner_text()==('Play level 1' if game=='traffic' else 'PLAY LEVEL 1')
+        assert page.locator('#homeMap .node' if game=='traffic' else '#levels button').count()==(10 if game=='traffic' else 100)
     send(page,'HOST_RESUME',1)
     assert page.evaluate("msgs.at(-1)?.type")=='CHECKPOINT_SAVE',errors
     return page,errors
