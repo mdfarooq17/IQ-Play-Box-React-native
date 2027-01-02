@@ -307,3 +307,34 @@ test('Arrow Escape checkpoints and test rewards are scoped and validated',async 
   await saveProfiles(db,selectProfile(await loadProfiles(db),'a'));
   assert.deepEqual(await restoreGame(db,'arrow-escape',30),state);
 });
+
+test('Arrowbud 3D retains independent profile checkpoints and validates compact save payloads',async t=>{
+  const db=await setup(t);
+  const session={sessionId:'bud-a',gameId:'arrowbud',protocol:'iqplaybox-game/1',count:40};
+  const recv=receiver(session);
+  assert.equal(recv(JSON.stringify({...session,type:'GAME_READY',messageId:'1'})),'ready');
+  const bud={top:1,stars:Array(40).fill(0),sfx:true,music:true,buzz:true,screen:'game',
+    level:1,removed:'010',hearts:3,hints:3,usedLife:false,usedHint:false,elapsed:2100,rotation:[0,0,0,1],zoom:1};
+  for(const payload of [{...bud,removed:'fff'},{...bud,removed:'00'},{...bud,rotation:[0,0,0,0]},
+    {...bud,level:41},{...bud,zoom:2},{...bud,stars:Array(39).fill(0)},{...bud,diamondCredit:50}]){
+    assert.equal(recv(JSON.stringify({...session,type:'CHECKPOINT_SAVE',messageId:'2',payload})),null);
+  }
+  assert.deepEqual(recv(JSON.stringify({...session,type:'CHECKPOINT_SAVE',messageId:'2',payload:bud})),bud);
+  assert.deepEqual(recv(JSON.stringify({...session,type:'TEST_REWARD_REQUEST',messageId:'3',payload:{reason:'hint'}})),{kind:'test-reward',reason:'hint'});
+  const flat={unlocked:1,stars:Array(30).fill(0),screen:'game',level:1,removed:[0],life:3,hints:2,restarts:2,vibrate:true};
+  await restoreGame(db,'arrowbud',40);
+  await saveGame(db,'a','arrowbud',bud);
+  await saveGame(db,'a','arrow-escape',flat);
+  db.reopen();
+  assert.deepEqual(await restoreGame(db,'arrowbud',40),bud);
+  assert.deepEqual(await restoreGame(db,'arrow-escape',30),flat);
+  await saveProfiles(db,selectProfile(await loadProfiles(db),'b'));
+  assert.equal(await restoreGame(db,'arrowbud',40),null);
+  const highLevel={...bud,level:40,removed:'0'.repeat(92)};
+  await saveGame(db,'b','arrowbud',highLevel);
+  db.reopen();
+  assert.deepEqual(await restoreGame(db,'arrowbud',40),highLevel);
+  await saveProfiles(db,selectProfile(await loadProfiles(db),'a'));
+  assert.deepEqual(await restoreGame(db,'arrowbud',40),bud);
+  assert.deepEqual(await restoreGame(db,'arrow-escape',30),flat);
+});

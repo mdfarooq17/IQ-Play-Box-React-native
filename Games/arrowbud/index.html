@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Arrowbud</title><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"><style>/* CSS */</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff27a"/><stop offset="1" stop-color="#ffb300"/></linearGradient>
+<linearGradient id="grey" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9ecf2"/><stop offset="1" stop-color="#b9bfcc"/></linearGradient></defs></svg>
+<canvas id="gl"></canvas><div id="flash"></div><div id="glow"></div><div id="msg"></div><canvas id="fx"></canvas>
+<div class="s" id="home"><i class="deco" style="left:8%;top:30%;color:#ff5c7a">➤</i><i class="deco" style="right:9%;top:38%;color:#17b8a6;scale:-1 1">➤</i><i class="deco" style="left:14%;bottom:30%;color:#7b61ff;rotate:-90deg">➤</i><div class="logo" aria-label="Arrowbud"><span style="--c:#ff5c7a;animation-delay:2.60s">A</span><span style="--c:#ffb300;animation-delay:2.68s">r</span><span style="--c:#17b8a6;animation-delay:2.76s">r</span><span style="--c:#1e86ff;animation-delay:2.84s">o</span><span style="--c:#7b61ff;animation-delay:2.92s">w</span><br><span style="--c:#17b8a6;animation-delay:3.00s">b</span><span style="--c:#1e86ff;animation-delay:3.08s">u</span><span style="--c:#7b61ff;animation-delay:3.16s">d</span></div><p>Untangle the shape, one arrow at a time</p><div class="chips"><span class="pill" id="hs"></span><span class="pill" id="hl"></span></div><div class="grow"></div>
+<button class="g big" data-a="play" aria-label="Start Arrowbud" id="play"></button><button class="y big" data-a="map" id="levels">🗺 LEVELS</button><div class="menu"><button data-a="set" aria-label="Settings">⚙<small>Settings</small></button><button class="b" data-a="about" aria-label="About">ℹ<small>About</small></button></div></div>
+<div class="s" id="map"><div class="bar"><button data-a="home">‹ Home</button><span class="pill" id="total"></span></div><div id="path" aria-label="Level map"></div></div>
+<div class="s" id="game"><div class="bar"><span class="pill" id="lv"></span><span class="pill" id="hp"></span><button data-a="set" aria-label="Settings">⚙</button></div>
+<span class="pill" id="left" style="margin-top:12px"></span><div class="grow"></div><div id="tip"></div>
+<div class="bar" style="justify-content:center;gap:16px"><button data-a="map" aria-label="Level map">🗺</button><button class="y" data-a="hint" id="hb"></button><button class="g" data-a="retry" aria-label="Restart">↻</button></div></div>
+<div id="pop"><div class="wrap" id="card"></div></div>
+
+<script>const config=__CONFIG__;const levels=__LEVELS__;</script><script>/* SDK */</script><script>/* VENDOR */</script><script>/* GAME */</script></body></html>
