@@ -141,6 +141,22 @@ function SessionHost({game,owner,db,onExit,bundle}:Props&{bundle:Bundle}) {
   }
 
   const coverVisible=failed||!ready||!minSplash||paused||closing||(session.lifecycleAck&&stateAck!==paused);
+  // Android WebView's virtual accessibility tree can remain empty if its own
+  // importance is toggled from no-hide-descendants after a cold load. Traffic
+  // keeps the provider stable; the non-collapsible parent alone hides the
+  // descendants behind the blocking native overlay.
+  const trafficAccessibility=session.gameId==='traffic';
+  const webSurface=source&&!failed&&<WebView<unknown> ref={web} source={source} style={styles.root}
+            originWhitelist={['*']} onShouldStartLoadWithRequest={request => request.url === 'about:blank'}
+            allowFileAccess={false} domStorageEnabled={false} javaScriptCanOpenWindowsAutomatically={false}
+            setBuiltInZoomControls={false} setDisplayZoomControls={false} scalesPageToFit={false}
+            bounces={false} overScrollMode="never" scrollEnabled={false}
+            importantForAccessibility={trafficAccessibility?'yes':session.lifecycleAck&&coverVisible?'no-hide-descendants':'auto'}
+            accessibilityElementsHidden={!trafficAccessibility&&session.lifecycleAck&&coverVisible}
+            onMessage={event => message(event.nativeEvent.data)}
+            onLoadStart={()=>trace('web-load-start')} onLoadEnd={()=>trace('web-load-end')}
+            onError={()=>fail('web-load-error')} onContentProcessDidTerminate={()=>fail('content-process-terminated')}
+            onRenderProcessGone={()=>fail('renderer-process-gone')} />;
   return (
     <SafeAreaProvider style={styles.root}>
       <SafeAreaView style={styles.root}>
@@ -152,17 +168,11 @@ function SessionHost({game,owner,db,onExit,bundle}:Props&{bundle:Bundle}) {
           </Pressable>
         </View>
         <View style={styles.root}>
-          {source && !failed && <WebView<unknown> ref={web} source={source} style={styles.root}
-            originWhitelist={['*']} onShouldStartLoadWithRequest={request => request.url === 'about:blank'}
-            allowFileAccess={false} domStorageEnabled={false} javaScriptCanOpenWindowsAutomatically={false}
-            setBuiltInZoomControls={false} setDisplayZoomControls={false} scalesPageToFit={false}
-            bounces={false} overScrollMode="never" scrollEnabled={false}
-            importantForAccessibility={session.lifecycleAck&&coverVisible?'no-hide-descendants':'auto'}
-            accessibilityElementsHidden={session.lifecycleAck&&coverVisible}
-            onMessage={event => message(event.nativeEvent.data)}
-            onLoadStart={()=>trace('web-load-start')} onLoadEnd={()=>trace('web-load-end')}
-            onError={()=>fail('web-load-error')} onContentProcessDidTerminate={()=>fail('content-process-terminated')}
-            onRenderProcessGone={()=>fail('renderer-process-gone')} />}
+          {trafficAccessibility?<View collapsable={false} style={styles.root}
+            importantForAccessibility={coverVisible?'no-hide-descendants':'auto'}
+            accessibilityElementsHidden={coverVisible} pointerEvents={coverVisible?'none':'auto'}>
+            {webSurface}
+          </View>:webSurface}
           {coverVisible && <View style={styles.cover} accessibilityViewIsModal={session.lifecycleAck}>
             {!failed&&!closing&&(!ready||!minSplash) && <>
               <Image source={game.cover} style={styles.splashImage} resizeMode="cover"/>

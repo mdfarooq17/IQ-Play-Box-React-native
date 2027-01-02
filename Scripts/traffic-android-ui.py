@@ -105,55 +105,119 @@ def leave_game():
     if any(n.get('content-desc')=='Close search' for n in m.dump()):
         find('Close search',tap=True)
 
+def traffic_find(label,tap=False):
+    # Real foreground WebView may initially omit every virtual child even
+    # though screenshot and host ACK show active content. A single safe tap
+    # on the static title region focuses the document, then require the exact
+    # accessible label from a fresh hierarchy. Never tap a game control or
+    # bypass an assertion; non-empty but wrong trees are not treated as stale.
+    healed=False
+    for attempt in range(8):
+        nodes=m.dump()
+        for node in nodes:
+            if label in (node.get('text'),node.get('content-desc')):
+                l,t,r,b=map(int,re.findall(r'\d+',node.get('bounds','')))
+                if tap:shell('input','tap',(l+r)//2,(t+b)//2)
+                return l,t,r,b
+        if not healed:
+            candidates=[]
+            for n in nodes:
+                if n.get('class')!='android.webkit.WebView':continue
+                if 'Traffic Escape' not in (n.get('text'),n.get('content-desc')):continue
+                children=list(n.iter('node'))[1:]
+                if any(c.get('text') or c.get('content-desc') for c in children):continue
+                bounds=tuple(map(int,re.findall(r'\d+',n.get('bounds',''))))
+                if len(bounds)!=4:continue
+                candidates.append(bounds)
+            if len(candidates)==1:
+                foreground=shell('dumpsys','activity','activities').decode(errors='replace')
+                assert any(m.APP+'/.MainActivity' in line and ('topResumedActivity' in line or 'mResumedActivity' in line) for line in foreground.splitlines()),'Wrong app foreground'
+                assert any(n.get('content-desc')=='‹ Exit' for n in nodes),'Missing actual native game host'
+                assert any('Pause' in (n.get('text'),n.get('content-desc')) and n.get('enabled')=='true' for n in nodes),'Native game not active'
+                l,t,r,b=candidates[0]
+                assert r-l>100 and b-t>100
+                capture('accessibility-focus-before')
+                # Traffic home header tag or game header centre title: both
+                # noninteractive, outside all canvas or button rectangles.
+                shell('input','tap',round(l+(r-l)*.48),round(t+(b-t)*.035))
+                healed=True
+                print('Traffic: requested fresh virtual tree via actual non-control focus; expected',label)
+        time.sleep(.7)
+    capture('accessibility-label-missing')
+    raise AssertionError('Exact Traffic accessible label still missing: '+label)
+
+def assert_paused_hidden():
+    for node in m.dump():
+        for value in (node.get('text'),node.get('content-desc')):
+            assert value not in ('Traffic puzzle board','4 cars left','5 cars left','Play level 1'),('Paused WebView still accessible',value)
+
+COORDS=[(327,94),(216,378),(303,276),(239,402),(175,402)]
+def board_signature():
+    l,t,r,b=traffic_find('Traffic puzzle board')
+    frame=m.framebuffer()
+    return [[m.pixel(frame,round(l+(r-l)*(x+dx)/420),round(t+(b-t)*(y+dy)/520))
+        for dx in (-4,-2,0,2,4) for dy in (-4,-2,0,2,4)] for x,y in COORDS]
+
+def patch_distance(a,b):
+    return sum(abs(v-w) for p,q in zip(a,b) for v,w in zip(p,q))
+
+def verify_signature(expected):
+    actual=board_signature()
+    assert all(patch_distance(a,b)<=90 for a,b in zip(actual,expected)),('Traffic actual board car patches changed',[patch_distance(a,b) for a,b in zip(actual,expected)])
+    return actual
+
 def tap_board(name,x,y,w,h):
-    l,t,r,b=find(name)
+    l,t,r,b=traffic_find(name)
     assert r-l>50 and b-t>60,(name,l,t,r,b)
     # Canvas aspect ratios fixed; no browser zoom or stretching.
     assert abs((r-l)/(b-t)-w/h)<.04,(name,l,t,r,b)
     shell('input','tap',round(l+(r-l)*x/w),round(t+(b-t)*y/h))
 
 def start_traffic():
-    find('Play level 1',tap=True)
+    traffic_find('Play level 1',tap=True)
 
 def run():
     shell('am','start','-W','-n',m.APP+'/.MainActivity')
     create_player('Sam')
     open_game('Traffic Escape','Traffic')
     start_traffic()
-    find('5 cars left')
-    capture('sam-fresh')
+    traffic_find('5 cars left')
+    fresh=board_signature();capture('sam-fresh')
     tap_board('Traffic puzzle board',327,94,420,520)
-    find('4 cars left')
+    traffic_find('4 cars left')
     time.sleep(.5)
+    settled=board_signature()
+    assert patch_distance(fresh[0],settled[0])>500,'No actual departed car visual'
+    assert all(patch_distance(a,b)<=90 for a,b in zip(fresh[1:],settled[1:])), 'Unrelated car patches changed'
     capture('real-vehicle-exit')
     # Native overlay must block actual taps and retain existing checkpoint.
-    l,t,r,b=find('Traffic puzzle board')
+    l,t,r,b=traffic_find('Traffic puzzle board')
     baseline=shell('logcat','-d','-s','ReactNativeJS').decode(errors='replace')
-    find('Pause',tap=True);find('Paused');wait_state_ack('paused',baseline)
+    find('Pause',tap=True);find('Paused');wait_state_ack('paused',baseline);assert_paused_hidden()
     shell('input','tap',round(l+(r-l)*216/420),round(t+(b-t)*378/520))
     baseline=shell('logcat','-d','-s','ReactNativeJS').decode(errors='replace')
     find('Resume',tap=True);wait_state_ack('active',baseline);find('Pause')
-    find('4 cars left');capture('paused-resumed')
+    traffic_find('4 cars left');verify_signature(settled);capture('paused-resumed')
     leave_game()
     open_game('Traffic Escape','Traffic')
-    find('4 cars left');capture('sam-reentered')
+    traffic_find('4 cars left');verify_signature(settled);capture('sam-reentered')
     leave_game()
     launch()
     open_game('Traffic Escape','Traffic')
-    find('4 cars left');capture('sam-cold-restart')
+    traffic_find('4 cars left');verify_signature(settled);capture('sam-cold-restart')
     leave_game()
     find('Profile',tap=True);find('Log out',tap=True)
     find('Who’s playing?');find('+ Add player',tap=True)
     create_player('Alex')
     open_game('Traffic Escape','Traffic')
     start_traffic()
-    find('5 cars left');capture('alex-fresh')
+    traffic_find('5 cars left');verify_signature(fresh);capture('alex-fresh')
     leave_game()
     switch('Sam')
     open_game('Traffic Escape','Traffic')
-    find('4 cars left');capture('sam-isolated')
+    traffic_find('4 cars left');verify_signature(settled);capture('sam-isolated')
     leave_game()
-    print('Traffic native actual cold launch, car departure, pause/resume, cold restore and two isolated profiles PASS')
+    print('Traffic native actual cold launch, car departure, exact car patches, pause hidden/resume accessible, cold restore and two isolated profiles PASS')
 
 if __name__=='__main__':
     run()
