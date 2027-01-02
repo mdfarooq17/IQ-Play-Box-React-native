@@ -118,9 +118,10 @@ jobs:
             export ANDROID_AVD_HOME="$(dirname "$config")"
           fi
           emulator -list-avds | grep -x iqtest
-          # Bus uses the official Mesa software rendering backend after SwiftShader QEMU crashes.
+          # Use Mesa software rendering for standalone game suites to avoid intermittent SwiftShader emulator failures.
+          # Keep all gameplay, visual, accessibility and profile assertions unchanged.
           gpu=swiftshader
-          if [ '${{ matrix.suite }}' = bus ] || [ '${{ matrix.suite }}' = bubble ]; then gpu=lavapipe; fi
+          if [ '${{ matrix.suite }}' = bus ] || [ '${{ matrix.suite }}' = bubble ] || [ '${{ matrix.suite }}' = traffic ]; then gpu=lavapipe; fi
           emulator -avd iqtest -no-window -no-audio -no-snapshot -no-boot-anim -gpu "$gpu" > /tmp/emu.log 2>&1 &
           timeout 360 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail /tmp/emu.log; exit 1; }
           timeout 60 bash -c 'until adb shell getprop init.svc.bootanim 2>/dev/null | grep -q stopped; do sleep 2; done'
