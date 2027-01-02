@@ -90,7 +90,10 @@ with sync_playwright() as p:
     done=state()
     boot(done)
     assert page.locator('#pop').is_visible()
-    tap_button('#card [data-a=p0]')
+    # The restored victory card has a finite entrance animation. Real touch must
+    # target its stable button, not a stale bounding box from the first frame.
+    page.locator('#card [data-a=p0]').tap(timeout=15000)
+    page.wait_for_function('level===2',timeout=15000)
     assert page.locator('#lv').inner_text()=='Level 2'
     # Check hint eligibility and denial/approval through host. No fake sponsor.
     page.evaluate("hints=0;hud();hint()")
