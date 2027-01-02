@@ -1,0 +1,14 @@
+{
+  "id": "bus-jam",
+  "name": "Bus Jam: Color Escape",
+  "category": "strategy",
+  "subtitle": "Match buses to passengers, 100 puzzles",
+  "order": 111,
+  "status": "playable",
+  "defaultPrice": 15,
+  "cover": "assets/cover.svg",
+  "version": "3.0.0",
+  "engine": "html5",
+  "orientation": "any",
+  "protocol": "iqplaybox-game/1"
+}
