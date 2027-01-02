@@ -338,3 +338,88 @@ test('Arrowbud 3D retains independent profile checkpoints and validates compact 
   assert.deepEqual(await restoreGame(db,'arrowbud',40),bud);
   assert.deepEqual(await restoreGame(db,'arrow-escape',30),flat);
 });
+
+import {readFileSync} from 'node:fs';
+const candyLevels=JSON.parse(readFileSync(new URL('../../../Games/candy-pop/levels.json',import.meta.url),'utf8'));
+const candySession={sessionId:'candy-a',gameId:'candy-pop',protocol:'iqplaybox-game/1',count:100,testRewards:true};
+const candyState=(level=1)=>{const l=candyLevels[level-1];return {version:1,screen:'play',level,
+  stars:'0'.repeat(100),scores:Array(100).fill(0),board:l.layout.flat().map(v=>['_','0','x','X'][v]).join(''),
+  remaining:l.goals.map(g=>g.count),moves:l.moves,score:0,revives:0}};
+function candyReceive(session=candySession){
+  const recv=receiver(session);
+  assert.equal(recv(JSON.stringify({...session,type:'GAME_READY',messageId:'1'})),'ready');
+  return (payload,messageId='2',type='CHECKPOINT_SAVE',patch={})=>recv(JSON.stringify({...session,type,messageId,payload,...patch}));
+}
+
+test('Candy Pop validates the original level geometry, color and exact target caps for all 100 levels',()=>{
+  assert.equal(candyLevels.length,100);
+  for(let l=1;l<=100;l++){
+    const state=candyState(l);
+    assert.deepEqual(candyReceive()(state),state,'valid level '+l);
+    const recv=candyReceive();
+    const tile=state.board.indexOf('0');
+    const badHole=state.board.slice(0,tile)+'_'+state.board.slice(tile+1);
+    const colors=candyLevels[l-1].numColors;
+    const badCandy=state.board.slice(0,tile)+(colors===4?'4':colors===5?'5':'Z')+state.board.slice(tile+1);
+    for(const wrong of [{...state,board:badHole},{...state,board:badCandy},{...state,moves:state.moves+1},
+      {...state,remaining:[state.remaining[0]+1,...state.remaining.slice(1)]}]){
+      assert.equal(recv(wrong),null,'invalid level '+l);
+    }
+    assert.deepEqual(recv(state),state);
+  }
+});
+test('Candy Pop accepts bounded high score history, denies malformed or privileged messages and gates test reward',()=>{
+  const state={...candyState(),stars:'3'.repeat(100),scores:Array(100).fill(10000000),score:10000000};
+  const recv=candyReceive();
+  assert.ok(JSON.stringify({...candySession,type:'CHECKPOINT_SAVE',messageId:'2',payload:state}).length>1024);
+  for(const payload of [{...state,score:10000001},{...state,stars:'9'.repeat(100)},{...state,scores:[0]},
+    {...state,level:101},{...state,board:'x'.repeat(49)},{...state,revives:2},
+    {...state,screen:'won'},{...state,diamondCredit:50}]){
+    assert.equal(recv(payload),null);
+  }
+  assert.equal(recv(state,'2','CHECKPOINT_SAVE',{padding:'X'.repeat(2048)}),null);
+  assert.equal(recv(state,'2','CHECKPOINT_SAVE',{gameId:'arrowbud'}),null);
+  assert.equal(recv(state,'2','CHECKPOINT_SAVE',{sessionId:'other'}),null);
+  assert.equal(recv(state,'5'),null);
+  assert.deepEqual(recv(state),state);
+  assert.equal(recv(state),null);
+  assert.equal(recv({reason:'revive'},'3','TEST_REWARD_REQUEST'),null,'no loss yet');
+  const lost={...state,moves:0,screen:'lost'};
+  assert.deepEqual(recv(lost,'3'),lost);
+  assert.equal(recv({reason:'hint'},'4','TEST_REWARD_REQUEST'),null);
+  assert.deepEqual(recv({reason:'revive'},'4','TEST_REWARD_REQUEST'),{kind:'test-reward',reason:'revive'});
+  const revived={...state,moves:5,revives:1};
+  assert.deepEqual(recv(revived,'5'),revived);
+  assert.deepEqual(recv({...revived,screen:'lost',moves:0},'6'),{...revived,screen:'lost',moves:0});
+  assert.equal(recv({reason:'revive'},'7','TEST_REWARD_REQUEST'),null,'revive already used');
+  const disabled=candyReceive({...candySession,testRewards:false});
+  assert.deepEqual(disabled(lost),lost);
+  assert.equal(disabled({reason:'revive'},'3','TEST_REWARD_REQUEST'),null);
+});
+test('Candy Pop profile saves coexist with flat Arrow Escape and Arrowbud, restore after reopen and remove only the deleted owner',async t=>{
+  const db=await setup(t);
+  const sam={...candyState(1),score:120,moves:25,stars:'3'+'0'.repeat(99),scores:[450,...Array(99).fill(0)]};
+  const alex={...candyState(100),score:160,moves:16};
+  const flat={unlocked:1,stars:Array(30).fill(0),screen:'game',level:1,removed:[0],life:3,hints:2,restarts:2,vibrate:true};
+  const bud={top:1,stars:Array(40).fill(0),sfx:true,music:true,buzz:true,screen:'game',
+    level:1,removed:'010',hearts:3,hints:3,usedLife:false,usedHint:false,elapsed:2100,rotation:[0,0,0,1],zoom:1};
+  assert.equal(await restoreGame(db,'candy-pop',100),null);
+  await saveGame(db,'a','candy-pop',sam);
+  await saveGame(db,'a','arrow-escape',flat);
+  await saveGame(db,'a','arrowbud',bud);
+  db.reopen();
+  assert.deepEqual(await restoreGame(db,'candy-pop',100),sam);
+  await saveProfiles(db,selectProfile(await loadProfiles(db),'b'));
+  assert.equal(await restoreGame(db,'candy-pop',100),null);
+  await saveGame(db,'a','candy-pop',alex); // stale profile cannot overwrite Sam
+  await saveGame(db,'b','candy-pop',alex);
+  db.reopen();
+  assert.deepEqual(await restoreGame(db,'candy-pop',100),alex);
+  await saveProfiles(db,selectProfile(await loadProfiles(db),'a'));
+  assert.deepEqual(await restoreGame(db,'candy-pop',100),sam);
+  assert.deepEqual(await restoreGame(db,'arrow-escape',30),flat);
+  assert.deepEqual(await restoreGame(db,'arrowbud',40),bud);
+  await saveProfiles(db,removeProfile(await loadProfiles(db),'b'));
+  assert.deepEqual(await restoreGame(db,'candy-pop',100),sam);
+  assert.equal((await db.execute("SELECT * FROM game_progress WHERE game='candy-pop'")).rows.length,1);
+});
