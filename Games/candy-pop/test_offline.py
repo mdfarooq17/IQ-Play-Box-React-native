@@ -26,8 +26,10 @@ with sync_playwright() as p:
         raise AssertionError('timeout '+expr+' last='+str(last())+' errors='+str(errors))
     def send(t,i,payload=None):
         page.evaluate("([type,id,payload])=>document.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({...msgs[0],type,messageId:String(id),payload})}))",[t,i,payload])
-    def boot(saved=None,test_rewards=False):
+    def boot(saved=None,test_rewards=False,seed=None):
         page.goto('about:blank')
+        if seed is not None:
+            page.evaluate("(seed)=>{let s=seed;Math.random=()=>((s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296)}",seed)
         page.evaluate("window.msgs=[];window.ReactNativeWebView={postMessage:x=>msgs.push(JSON.parse(x))}")
         page.set_content(template.replace('__CONFIG__',json.dumps(dict(protocol='iqplaybox-game/1',sessionId='candy-test',gameId='candy-pop',count=100,saved=saved,testRewards=test_rewards))))
         wait_js("msgs.some(m=>m.type==='GAME_READY')",timeout=8000)
@@ -43,6 +45,36 @@ with sync_playwright() as p:
         r,c=divmod(i,7)
         # Scene tile size floor(348/7)=49, offset floor((364-343)/2)=10.
         return (box['x']+(34.5+49*c)*box['width']/364,box['y']+(34.5+49*r)*box['height']/364)
+    def stable_pixels():
+        # Compare the actual canvas after animation completion using the native
+        # logical cell positions, including striped/candy-bomb marker pixels.
+        # Waiting for stable pixels is independent of expected restore values.
+        probe="""()=>{const c=document.querySelector('canvas'),g=c.getContext('2d');
+          const pixels=[]; for(let r=0;r<7;r++)for(let k=0;k<7;k++){
+            const x=Math.floor((34.5+49*k)*c.width/364),y=Math.floor((34.5+49*r)*c.height/364);
+            const step=Math.max(1,Math.round(3*c.width/364));
+            for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++)
+              pixels.push(...g.getImageData(x+dx*step,y+dy*step,1,1).data);
+          }return pixels;}"""
+        previous=None; stable=0; deadline=time.monotonic()+15
+        while time.monotonic()<deadline:
+            frame=page.evaluate(probe)
+            if previous==frame:
+                stable+=1
+                if stable==3:return frame
+            else:stable=0
+            previous=frame
+            page.wait_for_timeout(350)
+        raise AssertionError('Candy canvas did not settle')
+    def assert_same_pixels(before,after,label):
+        # Canvas anti-aliasing may round one edge pixel by a few channel
+        # values. No material difference for any sampled pixel across all 49
+        # cells (independent tests measured at most 6 channel-sum rounding).
+        # The full logical checkpoint comparison is exact.
+        assert len(before)==len(after)==49*81*4
+        changes=[sum(abs(a-b) for a,b in zip(before[i:i+4],after[i:i+4]))
+                 for i in range(0,len(before),4)]
+        assert not any(v>12 for v in changes),(label,'material pixel differences',sum(v>12 for v in changes),max(changes))
     def valid_swap(code):
         chars='012345ABCDEFGHIJKLMNOPQR'
         b=[chars.index(c)%6 if c in chars else -1 for c in code]
@@ -54,7 +86,10 @@ with sync_playwright() as p:
                 copy=b[:];copy[i],copy[j]=copy[j],copy[i]
                 if matched(copy):return i,j
         return None
-    boot()
+    # Seed only this test browser's fresh generation, not the shipped game.
+    # Seed 42 reliably exercises gravity moving pre-existing sprites through
+    # later-created board backgrounds, the native visual regression.
+    boot(seed=42)
     assert page.get_by_role('button',name='Level 1',exact=True).count()==1
     assert page.locator('.level-node').count()==100
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
@@ -64,15 +99,23 @@ with sync_playwright() as p:
         page.screenshot(path=os.environ.get('CANDY_CAPTURE'))
         page.locator('canvas').screenshot(path=os.environ.get('CANDY_CAPTURE')+'.board.png')
     before=last(); assert before['level']==1 and before['moves']==26 and len(before['board'])==49,before
-    assert valid_swap(before['board']),before
-    a,b=valid_swap(before['board'])
+    assert before['board']=='0101033312320033020210303100203212222310010323101',('seeded board drift',before['board'])
+    a,b=2,9
+    assert valid_swap(before['board'])==(a,b)
     page.touchscreen.tap(*coords(a));page.touchscreen.tap(*coords(b))
     wait_js("msgs.filter(m=>m.type==='CHECKPOINT_SAVE').at(-1).payload.moves===25",timeout=12000)
     moved=last();assert moved['score']>0 and moved['board']!=before['board'],moved
     assert len(json.dumps(moved))<1024
-    # Profile A stored checkpoint restores exactly, unrelated profile starts with map.
+    # Compare exact complete settled checkpoint plus rendered cell/special pixels.
+    settled=stable_pixels()
+    if os.getenv('CANDY_RESTORE_CAPTURE'):
+        page.locator('canvas').screenshot(path=os.environ['CANDY_RESTORE_CAPTURE']+'-before.png')
     boot(moved);canvas()
-    assert last()['board']==moved['board'] and last()['moves']==25
+    restored=stable_pixels()
+    assert last()==moved, (last(),moved)
+    if os.getenv('CANDY_RESTORE_CAPTURE'):
+        page.locator('canvas').screenshot(path=os.environ['CANDY_RESTORE_CAPTURE']+'-after.png')
+    assert_same_pixels(settled,restored,'seed 42 gravity restore')
     send('HOST_PAUSE',2); old=last()
     pair=valid_swap(old['board'])
     if pair:
@@ -93,6 +136,19 @@ with sync_playwright() as p:
         box=page.locator('canvas').bounding_box();assert box['x']>=0 and box['y']>=0 and box['x']+box['width']<=w+1 and box['y']+box['height']<=h+1,box
         page.get_by_role('button',name='‹ Levels').tap()
     page.set_viewport_size({'width':360,'height':600})
+    # Lower-row gravity regression: actual pointer swap clears lower row,
+    # then every surviving sprite and newly refilled candy must render above
+    # tile backgrounds, with all exact checkpoint fields unchanged on reload.
+    gravity=dict(moved,screen='play',level=1,stars='0'*100,scores=[0]*100,
+        board='0021120030011211313201322112003022303030221001201',
+        remaining=[15],moves=26,score=0,revives=0)
+    boot(gravity);canvas()
+    page.touchscreen.tap(*coords(17));page.touchscreen.tap(*coords(24))
+    wait_js("msgs.filter(m=>m.type==='CHECKPOINT_SAVE').at(-1).payload.moves===25")
+    gravity_state=last();gravity_pixels=stable_pixels()
+    boot(gravity_state);canvas()
+    assert last()==gravity_state,'lower-row gravity checkpoint restore regression'
+    assert_same_pixels(gravity_pixels,stable_pixels(),'lower-row gravity restore')
     # Construct a stable original level-one board with exactly one blue goal remaining.
     # 0 1 0 on top and 2 0 3 underneath yields a genuine blue match after tapping 1->8.
     board=''.join(str((r+c)%4) for r in range(7) for c in range(7))

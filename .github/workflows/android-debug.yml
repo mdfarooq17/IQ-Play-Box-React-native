@@ -114,6 +114,7 @@ jobs:
           adb shell svc wifi disable
           adb shell svc data disable
           adb install IQ-Play-Box-preview.apk
+          python3 Scripts/test_android_ui_dump.py
           python3 Scripts/android-ui.py
           python3 Scripts/candy-android-ui.py
           python3 Scripts/traffic-bus-android-ui.py

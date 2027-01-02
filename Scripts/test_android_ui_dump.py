@@ -1,0 +1,39 @@
+import subprocess
+from unittest import TestCase,main,mock
+from android_ui_dump import fresh_nodes
+
+class FreshDumpTests(TestCase):
+    @mock.patch('android_ui_dump.time.sleep')
+    def test_transient_137_then_fresh_tree(self,sleep):
+        calls=[]
+        def shell(*args):
+            calls.append(args)
+            if args[0]=='rm':return b''
+            if args[0]=='uiautomator':
+                if calls.count(args)==1:raise subprocess.CalledProcessError(137,args)
+                return b'UI hierarchy dumped'
+            return b'<hierarchy><node text="fresh"/></hierarchy>'
+        self.assertEqual(fresh_nodes(shell,'/tmp/ui.xml')[0].get('text'),'fresh')
+        self.assertEqual(calls.count(('rm','-f','/tmp/ui.xml')),2)
+        self.assertEqual(calls.count(('cat','/tmp/ui.xml')),1)
+        sleep.assert_called_once_with(1)
+
+    @mock.patch('android_ui_dump.time.sleep')
+    def test_null_root_is_bounded(self,sleep):
+        calls=[]
+        def shell(*args):
+            calls.append(args)
+            return b'ERROR: null root node returned by UiTestAutomationBridge'
+        with self.assertRaisesRegex(AssertionError,'UI hierarchy unavailable'):
+            fresh_nodes(shell,'/tmp/ui.xml')
+        self.assertEqual(calls.count(('uiautomator','dump','/tmp/ui.xml')),3)
+        self.assertNotIn(('cat','/tmp/ui.xml'),calls)
+
+    def test_other_failure_is_not_retried(self):
+        def shell(*args):
+            if args[0]=='rm':return b''
+            raise subprocess.CalledProcessError(1,args)
+        with self.assertRaises(subprocess.CalledProcessError):
+            fresh_nodes(shell,'/tmp/ui.xml')
+
+if __name__=='__main__':main()
