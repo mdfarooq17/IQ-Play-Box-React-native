@@ -26,6 +26,8 @@ The old SVG catalog placeholder is retained in the directory.
   remains available. No advertising or currency is simulated or awarded.
 - Canvas renderer, unchanged game logic with fixes for stable initialization,
   color-bomb cascades, duplicate special anchors and dead-board reshuffles.
+  Explicit board/candy/particle/callout render layers and settled sprite transforms
+  ensure moved candies remain fully visible and match their restored checkpoints.
   Input, board fitting and map scrolling support small portrait and landscape.
 - Native host's game-specific cover + loading state are the splash screen.
   Pause/resume halts Phaser animation and input; only settled boards are saved.
