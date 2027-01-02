@@ -17,7 +17,7 @@ BUNDLES=json.loads(Path(sys.argv[1]).read_text().removeprefix('export const bund
 
 def bundled(game,saved=None):
     folder=ROOT/'Games'/game
-    config=dict(protocol='iqplaybox-game/1',sessionId='module-test',gameId=game,count=100,saved=saved)
+    config=dict(protocol='iqplaybox-game/1',sessionId='module-test',gameId=game,count=100,saved=saved,lifecycleAck=True)
     if BUNDLES is not None:
         assert BUNDLES[game]['count']==100
         return BUNDLES[game]['html'].replace('__CONFIG__',json.dumps(config))
@@ -43,6 +43,7 @@ def boot(browser,game,saved=None):
         assert page.locator('#play').inner_text()==('Play level 1' if game=='traffic' else 'PLAY LEVEL 1')
         assert page.locator('#homeMap .node' if game=='traffic' else '#levels button').count()==(10 if game=='traffic' else 100)
     send(page,'HOST_RESUME',1)
+    assert page.evaluate("msgs.some(m=>m.type==='HOST_STATE_ACK'&&m.payload.paused===false&&m.payload.hostMessageId==='1')"),errors
     assert page.evaluate("msgs.at(-1)?.type")=='CHECKPOINT_SAVE',errors
     return page,errors
 
@@ -185,9 +186,28 @@ def bus(browser):
     p.close();assert not errors,errors
     print('Bus: all 100 generated escape orders and rider counts/colors valid; counts',min(result),'-',max(result),'; tap, pause, reload, profile separation, completion, real collision reward deny/approve and viewports PASS')
 
+def keyboard_lifecycle(browser,game):
+    p,errors=boot(browser,game)
+    send(p,'HOST_PAUSE',2)
+    p.locator('#play').focus()
+    p.keyboard.press('Enter')
+    p.wait_for_timeout(150)
+    assert p.locator('#home').is_visible() and not p.locator('#game').is_visible()
+    assert p.evaluate("msgs.some(m=>m.type==='HOST_STATE_ACK'&&m.payload.paused===true&&m.payload.hostMessageId==='2')")
+    send(p,'HOST_RESUME',3)
+    p.locator('#play').focus()
+    p.keyboard.press('Enter')
+    p.wait_for_timeout(150)
+    assert p.locator('#game').is_visible()
+    assert p.evaluate("msgs.some(m=>m.type==='HOST_STATE_ACK'&&m.payload.paused===false&&m.payload.hostMessageId==='3')")
+    p.close();assert not errors,errors
+    print(game, 'keyboard blocked during ACKed host pause and functional after resume PASS')
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox','--disable-gpu'])
         traffic(b)
         bus(b)
+        keyboard_lifecycle(b,'traffic')
+        keyboard_lifecycle(b,'bus-jam')
         b.close()

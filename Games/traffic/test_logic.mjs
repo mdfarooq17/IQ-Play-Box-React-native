@@ -20,8 +20,8 @@ function make(game,saved=null){
       addEventListener(type,fn){this[type]=fn},getBoundingClientRect:()=>({left:0,top:0,width:420,height:520})};
    nodes.set(id,n);return n;
  };
- const document={readyState:'complete',getElementById:node,createElement:()=>node('node-'+Math.random()),body:{inert:false},addEventListener(type,fn){listeners.set(type,fn)}};
- const ctx=vm.createContext({console,document,performance:{now:()=>0},requestAnimationFrame:fn=>frames.push(fn),ReactNativeWebView:{postMessage:x=>msgs.push(JSON.parse(x))},addEventListener:noop,Math,config:{protocol:'iqplaybox-game/1',sessionId:'unit',gameId:game,count:100,saved},levels:Array.from({length:100},(_,i)=>({id:i+1})),setTimeout:noop,clearTimeout:noop});
+ const document={readyState:'complete',getElementById:node,createElement:()=>node('node-'+Math.random()),body:{inert:false,style:{}},addEventListener(type,fn){listeners.set(type,fn)}};
+ const ctx=vm.createContext({console,document,performance:{now:()=>0},requestAnimationFrame:fn=>frames.push(fn),ReactNativeWebView:{postMessage:x=>msgs.push(JSON.parse(x))},addEventListener:noop,Math,config:{protocol:'iqplaybox-game/1',sessionId:'unit',gameId:game,count:100,saved,lifecycleAck:true},levels:Array.from({length:100},(_,i)=>({id:i+1})),setTimeout:noop,clearTimeout:noop});
  ctx.window=ctx;
  vm.runInContext(bridge+'\n'+getCode(game),ctx,{timeout:120000});
  const context={eval:(s,timeout=180000)=>vm.runInContext(s,ctx,{timeout}),msgs,nodes,frames,send(type,messageId,payload={}){listeners.get('message')({data:JSON.stringify({protocol:'iqplaybox-game/1',sessionId:'unit',gameId:game,messageId:String(messageId),type,payload})})}};
@@ -29,11 +29,16 @@ function make(game,saved=null){
  assert.equal(msgs[0].type,'GAME_READY');
  context.send('HOST_RESUME',1);
  assert.equal(msgs.at(-1).type,'CHECKPOINT_SAVE');
+ const first=msgs.slice(-2);
+ assert.equal(first[0].type,'HOST_STATE_ACK');
+ assert.deepEqual(first[0].payload,{paused:false,hostMessageId:'1'});
+ context.send('HOST_RESUME',1); // lost-ACK recovery uses exact original frames.
+ assert.deepEqual(msgs.slice(-2),first);
  return context;
 }
 {
  const t=make('traffic');
- assert.equal(t.eval("document.body.inert"),false);
+ assert.equal(t.eval("document.body.style.pointerEvents"),'');
  assert.equal(t.eval('stars.length'),100);
  t.eval('start(1)');
  assert.ok(t.eval('cars.length')>0);

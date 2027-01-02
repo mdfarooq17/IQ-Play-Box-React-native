@@ -51,7 +51,8 @@ def wait_host_view(game_id,baseline,timeout=40):
             capture('host-failed')
             raise AssertionError('Native game startup failure: '+game_id)
         if (log.count(tag+'bridge-ready ' )>baseline.count(tag+'bridge-ready ') and
-            log.count(tag+'web-load-end ')>baseline.count(tag+'web-load-end ')):
+            log.count(tag+'web-load-end ')>baseline.count(tag+'web-load-end ') and
+            log.count(tag+'host-ack-active ')>baseline.count(tag+'host-ack-active ')):
             time.sleep(1.5)
             return
         time.sleep(.5)
@@ -86,8 +87,27 @@ def tap_board(name,x,y,w,h):
 def start_traffic():
     find('Play level 1',tap=True)
 
+inaccessible_home=[]
 def start_bus():
-    find('PLAY LEVEL 1',tap=True)
+    try:
+        find('PLAY LEVEL 1',tap=True)
+    except AssertionError:
+        # Diagnostic only: when Android accessibility omits the visible home
+        # controls, locate the actual wide gold Play button in the framebuffer.
+        # The smaller gold level tile cannot meet this width threshold.
+        frame=m.framebuffer();_,w,h,_=frame
+        bands=[]
+        for y in range(int(h*.29),int(h*.63),4):
+            xs=[x for x in range(int(w*.22),int(w*.78),4)
+                if sum(abs(a-b) for a,b in zip(m.pixel(frame,x,y),(255,203,54)))<30]
+            if len(xs)*4>w*.22:bands.append((y,xs[0],xs[-1]))
+        assert bands,'Accessible Bus Play missing and no visible gold Play button'
+        y=(bands[0][0]+bands[-1][0])//2
+        x=w//2
+        capture('bus-home-inaccessible-visible')
+        shell('input','tap',x,y)
+        inaccessible_home.append('Bus Play button omitted from accessibility')
+
 
 def run():
     shell('am','start','-W','-n',m.APP+'/.MainActivity')
@@ -140,6 +160,7 @@ def run():
     find('6/30 riders')
     capture('sam-isolated')
     leave_game()
+    assert not inaccessible_home,('Functional UI still inaccessible',inaccessible_home)
     print('Traffic native car departure and Bus native boarding/departure, cold restore and two isolated profiles PASS')
 
 if __name__=='__main__':

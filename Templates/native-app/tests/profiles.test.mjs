@@ -478,3 +478,23 @@ test('Traffic and Bus game saves remain independent across profile and cold data
   await saveProfiles(db,removeProfile(await loadProfiles(db),'b'));
   assert.equal((await db.execute("SELECT * FROM game_progress WHERE game='traffic'")).rows.length,1);
 });
+
+test('Opt-in lifecycle ACK is strictly session/game/id scoped; old games cannot use it',()=>{
+  const session={sessionId:'life-a',gameId:'traffic',protocol:'iqplaybox-game/1',count:100,lifecycleAck:true};
+  const recv=receiver(session);
+  const send=(type,messageId,payload={},patch={})=>recv(JSON.stringify({...session,type,messageId,payload,...patch}));
+  assert.equal(send('GAME_READY','1'),'ready');
+  for(const p of [{paused:false,hostMessageId:1},{paused:false,hostMessageId:'0'},
+      {paused:false,hostMessageId:'01'},{paused:0,hostMessageId:'1'},{paused:false,hostMessageId:'1',wallet:5}]){
+    assert.equal(send('HOST_STATE_ACK','2',p),null);
+  }
+  assert.equal(send('HOST_STATE_ACK','2',{paused:false,hostMessageId:'1'},{sessionId:'other'}),null);
+  assert.equal(send('HOST_STATE_ACK','2',{paused:false,hostMessageId:'1'},{gameId:'bus-jam'}),null);
+  const ack={paused:false,hostMessageId:'1'};
+  assert.deepEqual(send('HOST_STATE_ACK','2',ack),{kind:'host-state-ack',...ack});
+  assert.equal(send('HOST_STATE_ACK','2',ack),null,'duplicate replay does not change native state');
+  assert.deepEqual(send('HOST_STATE_ACK','3',{paused:true,hostMessageId:'2'}),{kind:'host-state-ack',paused:true,hostMessageId:'2'});
+  const old={...session,gameId:'arrow-escape',count:30};const oldRecv=receiver(old);
+  assert.equal(oldRecv(JSON.stringify({...old,type:'GAME_READY',messageId:'1'})),'ready');
+  assert.equal(oldRecv(JSON.stringify({...old,type:'HOST_STATE_ACK',messageId:'2',payload:ack})),null);
+});

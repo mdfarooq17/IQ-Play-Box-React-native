@@ -67,12 +67,22 @@ function hydrate(s){
  draw();
 }
 // Keep the native splash until the functional document is initialized and painted.
-document.body.inert=true;
+function setHostPaused(value){
+ hostPaused=value;document.body.style.pointerEvents=value?'none':'';
+ if(value)stopSound();
+}
+// Preserve DOM accessibility on Android WebView; native pauses hide the
+// WebView descendants while its overlay is visible. Explicitly block input
+// at capture phase until the acknowledged host resume.
+for(const kind of ['click','keydown','pointerdown','pointerup','touchstart','touchend']){
+ document.addEventListener(kind,e=>{if(hostPaused){e.preventDefault();e.stopImmediatePropagation()}},{capture:true,passive:false})
+}
+setHostPaused(true);
 hydrate(config.saved);
 function connectAfterPaint(){
  if(sdk)return;
  if(!(!$('game').classList.contains('hide')?$('title').innerHTML.includes('LEVEL '):$('play').textContent.startsWith('PLAY LEVEL ')&&$('levels').children.length===100))throw Error('Game UI did not initialize');
- sdk=window.IQPlayBox(config,{pause(value){hostPaused=value;document.body.inert=value;if(value)stopSound()}});
+ sdk=window.IQPlayBox(config,{pause:setHostPaused});
  save();
 }
 function waitForInitialPaint(){requestAnimationFrame(()=>requestAnimationFrame(connectAfterPaint))}

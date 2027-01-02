@@ -74,7 +74,8 @@ export type Checkpoint = GlowCheckpoint | ArrowCheckpoint | ArrowbudCheckpoint |
 const arrowbudCounts = [10, 18, 24, 48, 66, 90, 119, 115, 171, 129, 167, 137, 120, 128, 156, 134, 172, 115, 130, 109, 277, 164, 262, 167, 181, 206, 288, 183, 248, 177, 209, 248, 295, 228, 245, 303, 305, 301, 283, 365];
 
 type TestReward = {kind:'test-reward'; reason:'hint'|'restart'|'revive'};
-type Session = {sessionId:string; gameId:string; protocol:string; count:number; testRewards?:boolean};
+type HostStateAck = {kind:'host-state-ack'; paused:boolean; hostMessageId:string};
+type Session = {sessionId:string; gameId:string; protocol:string; count:number; testRewards?:boolean; lifecycleAck?:boolean};
 
 // Data derived from Candy Pop's 100 original level configurations (tested against levels.json).
 // [initial moves, color count, row-major original layout, goal caps, frost-goal index]
@@ -254,7 +255,7 @@ export function receiver(session: Session) {
   let candyState:CandyCheckpoint|null=null;
   let trafficState:TrafficCheckpoint|null=null;
   let busState:BusCheckpoint|null=null;
-  return (raw: string): 'ready' | 'failed' | TestReward | Checkpoint | null => {
+  return (raw: string): 'ready' | 'failed' | TestReward | HostStateAck | Checkpoint | null => {
     if (typeof raw !== 'string' || raw.length > (session.gameId==='candy-pop'?2048:1024)) {return null;}
     let msg;
     try {msg = JSON.parse(raw);} catch {return null;}
@@ -262,6 +263,11 @@ export function receiver(session: Session) {
         msg.protocol !== session.protocol || msg.messageId !== String(last+1)) {return null;}
     if (!last && msg.type === 'GAME_READY') {last++; return 'ready';}
     if (msg.type === 'GAME_ERROR') {last++; return 'failed';}
+    if(last&&session.lifecycleAck===true&&['traffic','bus-jam'].includes(session.gameId)&&msg.type==='HOST_STATE_ACK'&&
+       msg.payload&&Object.keys(msg.payload).length===2&&typeof msg.payload.paused==='boolean'&&
+       typeof msg.payload.hostMessageId==='string'&&/^[1-9]\d{0,8}$/.test(msg.payload.hostMessageId)){
+      last++;return {kind:'host-state-ack',paused:msg.payload.paused,hostMessageId:msg.payload.hostMessageId};
+    }
     if (last && msg.type === 'CHECKPOINT_SAVE' && valid(msg.payload,session.gameId,session.count)) {
       last++;
       if(session.gameId==='candy-pop') candyState=msg.payload as CandyCheckpoint;
