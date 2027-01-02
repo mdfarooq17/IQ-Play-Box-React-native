@@ -88,10 +88,13 @@ def traffic(browser):
     tap_canvas(p,'#board',c['x'],c['y'],420,520)
     wait(p,'busy')
     send(p,'HOST_PAUSE',2)
+    assert p.get_by_role('img',name='Traffic puzzle board').count()==0
+    assert p.locator('#traffic-content').get_attribute('aria-hidden')=='true'
     state=p.evaluate('JSON.stringify(cars.map(c=>[c.x,c.y]))')
     p.wait_for_timeout(250)
     assert p.evaluate('JSON.stringify(cars.map(c=>[c.x,c.y]))')==state
     send(p,'HOST_RESUME',3)
+    assert p.get_by_role('img',name='Traffic puzzle board').count()==1
     wait(p,'!busy',timeout=5000)
     cp=saved(p); assert cp['removed']==[c['id']],cp
     assert len(json.dumps(cp))<900,cp
@@ -126,20 +129,31 @@ def traffic(browser):
 
 def keyboard_lifecycle(browser,game):
     p,errors=boot(browser,game)
-    send(p,'HOST_PAUSE',2)
+    # Real Chromium AX tree: underlying controls are hidden while native
+    # overlay covers them, not merely disabled for pointer events.
+    cdp=p.context.new_cdp_session(p)
+    def ax_names():
+        return {n.get('name',{}).get('value','') for n in cdp.send('Accessibility.getFullAXTree')['nodes'] if not n.get('ignored')}
+    assert 'Play level 1' in ax_names()
     p.locator('#play').focus()
-    p.keyboard.press('Enter')
+    send(p,'HOST_PAUSE',2)
+    assert p.evaluate("document.activeElement!==document.getElementById('play')")
+    assert 'Play level 1' not in ax_names()
+    assert p.get_by_role('button',name='Play level 1').count()==0
+    p.keyboard.press('Tab');p.keyboard.press('Enter')
     p.wait_for_timeout(150)
     assert p.locator('#home').is_visible() and not p.locator('#game').is_visible()
     assert p.evaluate("msgs.some(m=>m.type==='HOST_STATE_ACK'&&m.payload.paused===true&&m.payload.hostMessageId==='2')")
     send(p,'HOST_RESUME',3)
+    assert 'Play level 1' in ax_names()
+    assert p.get_by_role('button',name='Play level 1').count()==1
     p.locator('#play').focus()
     p.keyboard.press('Enter')
     p.wait_for_timeout(150)
     assert p.locator('#game').is_visible()
     assert p.evaluate("msgs.some(m=>m.type==='HOST_STATE_ACK'&&m.payload.paused===false&&m.payload.hostMessageId==='3')")
     p.close();assert not errors,errors
-    print(game, 'keyboard blocked during ACKed host pause and functional after resume PASS')
+    print(game, 'AX tree hidden, focus blurred, keyboard blocked during ACKed pause and restored after resume PASS')
 
 if __name__=='__main__':
     with sync_playwright() as pw:

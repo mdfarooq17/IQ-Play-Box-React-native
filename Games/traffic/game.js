@@ -59,6 +59,15 @@ function hydrate(s){
 // Keep the native splash until the functional document is initialized and painted.
 function setHostPaused(value){
  hostPaused=value;document.body.style.pointerEvents=value?'none':'';
+ // A native parent can hide a real View, but Android's virtual WebView
+ // accessibility provider can still expose covered descendants. Explicitly
+ // hide only the game content/modal during host pause; release keyboard focus
+ // first, and restore semantic content on acknowledged resume.
+ if(value)document.activeElement?.blur?.();
+ for(const id of ['traffic-content','overlay']){
+   const el=$(id);
+   if(value)el.setAttribute('aria-hidden','true');else el.removeAttribute('aria-hidden');
+ }
  if(value)stopSound();
 }
 // Preserve DOM accessibility on Android WebView; native pauses hide the
