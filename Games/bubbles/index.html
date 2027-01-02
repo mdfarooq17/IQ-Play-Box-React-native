@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Bubble Shooter</title><style>/* CSS */</style></head>
+<body><main>
+<section id="home"><div class="home-top"><span class="eyebrow">IQ PLAY BOX · AIM &amp; POP</span><button class="secondary compact" id="vibration"></button></div>
+<div class="hero"><div class="hero-bubbles" aria-hidden="true"><i>♥</i><i>★</i><i>◆</i><i>●</i></div><div><p class="eyebrow">EIGHT ORIGINAL CHALLENGES</p><h1>Bubble<br><span>Shooter</span></h1><p>Bounce shots. Pop clusters.</p></div></div>
+<p class="instructions">Touch and drag to aim, then release to fire. Connect three matching bubbles and drop detached clusters.</p>
+<div class="level-title"><h2>Choose a level</h2><small id="summary"></small></div>
+<div id="levelList" class="level-grid"></div><button id="play" class="primary play"></button>
+</section>
+<section id="game" hidden><header class="game-header"><button id="levelsBack" aria-label="Level list" class="secondary compact">‹ Levels</button><b>Bubble Shooter</b><div class="tools"><button id="help" class="secondary compact" aria-label="How to play">?</button><button id="pause" class="secondary compact" aria-label="Pause Bubble game">Ⅱ</button></div></header>
+<div class="game-info"><p id="levelLabel" class="eyebrow"></p><div class="hud"><div><small>BUBBLES LEFT</small><strong id="left" role="status"></strong></div><div><small>SHOTS LEFT</small><strong id="shots" role="status"></strong></div><div><small>SCORE</small><strong id="score" role="status"></strong></div></div></div>
+<div id="fieldWrap"><canvas id="board" width="800" height="944" tabindex="0" role="application" aria-label="Bubble field. Tap to shoot or drag to aim. Shape and color identify matching bubbles. Keyboard: arrows aim, Enter fires."></canvas></div>
+<div class="game-tip"><p id="cue" aria-live="polite"></p><small>Next bubble: <b id="nextShape"></b> · Match color or shape</small></div>
+</section></main>
+<div id="modal" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="dialog"><span id="modalIcon" aria-hidden="true"></span><h2 id="modalTitle"></h2><p id="modalCopy"></p><div id="modalActions"></div></div></div>
+<script>/* SDK */</script><script>const config=__CONFIG__, levels=__LEVELS__;
+/* GAME */</script></body></html>

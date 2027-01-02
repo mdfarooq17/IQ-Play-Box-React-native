@@ -14,7 +14,8 @@ function make(game,saved=null){
  const node=id=>{
    if(nodes.has(id))return nodes.get(id);
    const classes=new Set(['game','select','overlay','modal'].includes(id)?['hide','hidden']:[]);
-   const n={id,style:{},innerHTML:'',textContent:'',children:[],className:'',disabled:false,offsetWidth:100,
+   const attrs=new Map();
+   const n={id,style:{},setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k),getAttribute:k=>attrs.get(k)??null,innerHTML:'',textContent:'',children:[],className:'',disabled:false,offsetWidth:100,
       classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k),toggle:(k,v)=>v===undefined?classes.has(k)?classes.delete(k):classes.add(k):v?classes.add(k):classes.delete(k)},
       append(x){this.children.push(x)},querySelector:()=>null,querySelectorAll:()=>[],getContext:()=>canvas,
       addEventListener(type,fn){this[type]=fn},getBoundingClientRect:()=>({left:0,top:0,width:420,height:520})};
@@ -46,10 +47,14 @@ function make(game,saved=null){
  t.eval("(()=>{const c=cars.find(v=>safe(v));$('board').pointerup({clientX:c.x,clientY:c.y});})()");
  assert.equal(t.eval('busy'),true);
  t.send('HOST_PAUSE',2);
+ assert.equal(t.eval("$('traffic-content').getAttribute('aria-hidden')"),'true');
+ assert.equal(t.eval("$('overlay').getAttribute('aria-hidden')"),'true');
  const before=t.eval('JSON.stringify(cars.map(c=>[c.x,c.y]))');
  t.frames.pop()(33);
  assert.equal(t.eval('JSON.stringify(cars.map(c=>[c.x,c.y]))'),before);
  t.send('HOST_RESUME',3);
+ assert.equal(t.eval("$('traffic-content').getAttribute('aria-hidden')"),null);
+ assert.equal(t.eval("$('overlay').getAttribute('aria-hidden')"),null);
  for(let now=66;t.eval('busy')&&now<10000;now+=33){const f=t.frames.pop();assert.ok(f);f(now)}
  assert.equal(t.eval('busy'),false);
  const state=cp(t);assert.equal(state.removed.length,1);

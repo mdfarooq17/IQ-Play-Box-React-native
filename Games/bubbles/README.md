@@ -1,3 +1,9 @@
-# Bubble Shooter
+# Bubble Shooter — exact original Flutter port
 
-Match colorful bubbles. Catalog preview only. This folder owns its manifest and cover. When porting the game, add its own index.html, gameplay scripts, styles, assets and level data here. Verify offline play and register the host before marking it playable.
+Source ZIP: `IQPlayBox-Flutter-Source(1).zip` (user Library `libfile_a2032277f814819189e01594712548d9`, SHA-256 `64127a36f301aab8cddd665432af6a05dc02db1f376ef49defee0aac8cad84f4`). Original `iqplaybox/lib/models.dart` BubbleBoard and `lib/main.dart` BubblePainter/touch/lifecycle. Original user-provided compiled Flutter web preview `libfile_dcc59eb4112c81918f8df4fd9d0fc99a`, SHA-256 `3889ea4046be57184fb1415c618d44fb921bad737272dcba64d01e2ece2e4747`. No compiled CanvasKit or external runtime is shipped.
+
+`recover_levels.py` extracts only the verified original web build's seeded Random class and recovers the exact eight initial boards (26, 26, 34, 34, 43, 43, 51, 51 bubbles), initial seed `level*411+607`, shot budgets `24+level`, and deterministic next-color indexes for each remaining shot count and number of colors. This preserves the recovered original web implementation's random choices instead of using a new random generator. Dart VM platform-specific Random equivalence was not independently tested.
+
+The production module ports all original rules: 11×9 staggered lattice, exact spacing/radius, per-frame 3×.012 motion, side reflections, aim guides, nearest empty neighbor, clusters ≥3, detach from top row, danger line, score 15 per removed bubble, and eight original shot limits. The mint/dark original palette and glossy shape-marked bubbles are retained, with optional vibration, touch/drag release and keyboard aim. Detached clusters visibly fall; animations do not alter scoring or physics. All eight levels are accessible in preview and completion is recorded independently. Existing custom Bubble Shooter game cover retained. No separate second conventional Bubble Shooter source has been found; this module is not Marble Rush or the same compiled wrapper.
+
+Native host includes strict eight-level checkpoint validation and ACKed pause/resume; separate real Android device QA remains the merge gate. See HOST-INTEGRATION.md. No production ads, external requests, localStorage, runtime CDN, or purchases.

@@ -558,3 +558,39 @@ test('Bus lifecycle ACK is opt-in and isolated from Traffic and other sessions',
   assert.deepEqual(send('HOST_STATE_ACK','2',ack),{kind:'host-state-ack',...ack});
   assert.equal(send('HOST_STATE_ACK','2',ack),null);
 });
+
+test('Bubble checkpoints use original eight-level bounds, deny malformed data and never request ads',()=>{
+  const session={sessionId:'bubble-session',gameId:'bubbles',protocol:'iqplaybox-game/1',count:8,testRewards:true,lifecycleAck:true};
+  const initial={version:1,screen:'game',level:1,best:Array(8).fill(0),completed:0,
+    cells:'0010120220330420530600700830910a20b10c30d20e20f00g00i30j20k30l30m00n30o10p10q1',shots:25,next:0,removed:0,combo:0,lostLine:false,flight:null,haptic:true};
+  // Exact first board cells from recovered source fixture are populated below.
+  const recv=receiver(session);
+  const send=(type,messageId,payload,patch={})=>recv(JSON.stringify({...session,type,messageId,payload,...patch}));
+  assert.equal(send('GAME_READY','1',{}),'ready');
+  const ack={paused:false,hostMessageId:'1'};
+  assert.equal(send('HOST_STATE_ACK','2',ack,{gameId:'bus-jam'}),null);
+  assert.deepEqual(send('HOST_STATE_ACK','2',ack),{kind:'host-state-ack',...ack});
+  for(const state of [{...initial,level:9},{...initial,cells:'001001'+initial.cells},{...initial,removed:1},{...initial,owner:'forged'},{...initial,flight:[0,1]},{...initial,best:[0]}])assert.equal(send('CHECKPOINT_SAVE','3',state),null);
+  assert.deepEqual(send('CHECKPOINT_SAVE','3',initial),initial);
+  for(const reason of ['hint','revive','restart'])assert.equal(send('TEST_REWARD_REQUEST','4',{reason}),null);
+  const shot={...initial,shots:24,flight:[.6,-.8]};
+  assert.deepEqual(send('CHECKPOINT_SAVE','4',shot),shot);
+});
+
+test('Bubble saves coexist independently across profiles and SQLite reopen',async t=>{
+  const db=await setup(t);
+  const a={version:1,screen:'game',level:1,best:Array(8).fill(0),completed:0,cells:'0010120220420530600700830910a20b10d20e20f00g00j20m00n30o10p10q10u0',shots:22,next:1,removed:7,combo:7,lostLine:false,flight:null,haptic:true};
+  const b={...a,screen:'home',cells:'',shots:0,next:0,removed:0,combo:0,haptic:false};
+  assert.equal(await restoreGame(db,'bubbles',8),null);
+  await saveGame(db,'a','bubbles',a);await saveGame(db,'a','candy-pop',candyState());
+  db.reopen();assert.deepEqual(await restoreGame(db,'bubbles',8),a);
+  assert.deepEqual(await restoreGame(db,'candy-pop',100),candyState());
+  await saveProfiles(db,selectProfile(await loadProfiles(db),'b'));
+  assert.equal(await restoreGame(db,'bubbles',8),null);
+  await saveGame(db,'a','bubbles',b);await saveGame(db,'b','bubbles',b);
+  db.reopen();assert.deepEqual(await restoreGame(db,'bubbles',8),b);
+  await saveProfiles(db,selectProfile(await loadProfiles(db),'a'));
+  assert.deepEqual(await restoreGame(db,'bubbles',8),a);
+  await saveProfiles(db,removeProfile(await loadProfiles(db),'b'));
+  assert.equal((await db.execute("SELECT * FROM game_progress WHERE game='bubbles'")).rows.length,1);
+});
