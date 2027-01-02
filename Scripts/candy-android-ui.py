@@ -8,17 +8,16 @@ import re
 import subprocess
 import struct
 import time
-import xml.etree.ElementTree as ET
+from android_ui_dump import fresh_nodes
 from pathlib import Path
 
 SCREENS=Path('screens')
 SCREENS.mkdir(exist_ok=True)
 APP='com.skyfartechdigital.iqplaybox'
 def shell(*args):
-    return subprocess.check_output(['adb','shell',*map(str,args)],timeout=30)
+    return subprocess.check_output(['adb','shell',*map(str,args)],timeout=30,stderr=subprocess.STDOUT)
 def dump():
-    shell('uiautomator','dump','/sdcard/candy-ui.xml')
-    return list(ET.fromstring(shell('cat','/sdcard/candy-ui.xml')).iter('node'))
+    return fresh_nodes(shell,'/sdcard/candy-ui.xml')
 def capture(name):
     (SCREENS/('candy-'+name+'.png')).write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p']))
 def find(*labels,tap=False,attempts=7):
@@ -107,6 +106,79 @@ def read_colors(frame,geometry):
                     if c>=0:counts[c]+=1
             values.append(max(range(4),key=counts.__getitem__) if max(counts)>0 else -1)
     return values
+def read_types(frame,geometry):
+    """Visual color and special identity for every cell, including stripe direction.
+
+    A color-bomb has a dark chocolate surface and colored dots rather than a
+    normal base color; the browser test separately verifies its underlying
+    logical color through the exact full SDK checkpoint.
+    """
+    xs,ys,spacing=geometry
+    step=max(1,int(spacing*.32/5))
+    kinds=[]
+    for y in ys:
+        for x in xs:
+            counts=[0]*4
+            brown=0
+            white_rows=[0]*11
+            white_cols=[0]*11
+            for iy in range(11):
+                for ix in range(11):
+                    rgb=pixel(frame,x+(ix-5)*step,y+(iy-5)*step)
+                    if abs(ix-5)<=3 and abs(iy-5)<=3:
+                        c=color(rgb)
+                        if c>=0:counts[c]+=1
+                    if any(sum(abs(a-b) for a,b in zip(rgb,brown_rgb))<=30 for brown_rgb in ((39,23,16),(82,49,36))):
+                        brown+=1
+                    if min(rgb)>220 and max(rgb)-min(rgb)<25:
+                        white_rows[iy]+=1
+                        white_cols[ix]+=1
+            if brown>=8:
+                kinds.append(('bomb',))
+            elif max(counts)>=3:
+                row,col=max(white_rows),max(white_cols)
+                stripe='h' if row>=5 and row>col+1 else 'v' if col>=5 and col>row+1 else 'normal'
+                kinds.append((max(range(4),key=counts.__getitem__),stripe))
+            else:
+                raise AssertionError(('Invisible/unclassified candy',x,y,counts,brown))
+    return kinds
+
+def stable_observation(name):
+    """Fresh geometry and 3 consecutive matching complete rendered boards.
+    No waiting for an expected value. Failure captures the actual current frame.
+    """
+    deadline=time.monotonic()+20
+    previous=None
+    consecutive=0
+    bounds=web_bounds()
+    last_error=None
+    while time.monotonic()<deadline:
+        frame=framebuffer()
+        try:
+            geometry=locate(frame,bounds)
+            kinds=read_types(frame,geometry)
+            sig=signature(frame,geometry)
+        except AssertionError as exc:
+            previous=None;consecutive=0;last_error=exc
+            time.sleep(.4);continue
+        if previous and kinds==previous[0] and difference(sig,previous[1])<=4:
+            consecutive+=1
+            if consecutive>=2:
+                capture(name)
+                return geometry,kinds,sig
+        else:consecutive=0
+        previous=(kinds,sig)
+        time.sleep(.4)
+    capture(name+'-unsettled')
+    raise AssertionError(('No fully visible stable candy board',last_error))
+
+def same_board(expected,observed,reason):
+    _,kinds,sig=expected
+    _,actual_kinds,actual_sig=observed
+    # Retain original framebuffer tolerance, plus exact visible color & type.
+    assert actual_kinds==kinds,(reason,'color/type',kinds,actual_kinds)
+    assert difference(sig,actual_sig)<=40,(reason,'rendered cell pixels',difference(sig,actual_sig))
+
 def legal_swap(board):
     def matches(c):
         return any(c[i]>=0 and (i%7<=4 and c[i]==c[i+1]==c[i+2] or
@@ -154,42 +226,32 @@ def run():
     capture('fresh-sam-map')
     find('Level 1',tap=True)
     assert_moves(26)
-    time.sleep(1)
-    frame=framebuffer();bounds=web_bounds();geo=locate(frame,bounds)
-    initial=read_colors(frame,geo)
-    assert -1 not in initial and len(set(initial))>=3,('canvas not correctly rendered',initial)
+    geo,kinds,_=stable_observation('fresh-sam-level1')
+    initial=[item[0] for item in kinds]
+    assert all(isinstance(c,int) for c in initial) and len(set(initial))>=3,('canvas not correctly rendered',initial)
     a,b=legal_swap(initial)
     xs,ys,_=geo
     shell('input','swipe',xs[a%7],ys[a//7],xs[b%7],ys[b//7],250)
     assert_moves(25)
-    time.sleep(1.5)
-    frame=framebuffer()
-    played=read_colors(frame,geo)
-    assert played!=initial,('touch did not change board',played)
-    saved=signature(frame,geo)
-    capture('touch-match')
+    saved=stable_observation('touch-match')
+    assert [item[0] for item in saved[1]]!=initial,('touch did not change board',saved[1])
     find('Pause',tap=True);find('Paused')
     # Touch while the overlay is visible and make certain the board did not move.
     shell('input','tap',xs[3],ys[3])
     find('Resume',tap=True);find('Pause')
-    time.sleep(1)
-    assert difference(saved,signature(framebuffer(),geo))<=40,'board changed while paused'
-    capture('paused-resumed')
+    same_board(saved,stable_observation('paused-resumed'),'board changed while paused')
     leave_candy()
-    open_candy();assert_moves(25);time.sleep(1)
-    assert difference(saved,signature(framebuffer(),geo))<=40,'re-entry did not restore the exact board'
-    capture('restored-sam')
-    launch();open_candy();assert_moves(25);time.sleep(1)
-    assert difference(saved,signature(framebuffer(),geo))<=40,'cold restart did not restore board'
-    capture('cold-restart')
+    open_candy();assert_moves(25)
+    same_board(saved,stable_observation('restored-sam'),'re-entry did not restore the exact board')
+    launch();open_candy();assert_moves(25)
+    same_board(saved,stable_observation('cold-restart'),'cold restart did not restore board')
     leave_candy()
     switch('Alex')
     open_candy();find('Sweet adventure!');capture('alex-fresh')
     find('Level 2',tap=True);assert_moves(26);capture('alex-level2')
     leave_candy();switch('Sam')
-    open_candy();assert_moves(25);time.sleep(1)
-    assert difference(saved,signature(framebuffer(),geo))<=40,'Alex state contaminated Sam'
-    capture('sam-isolated')
+    open_candy();assert_moves(25)
+    same_board(saved,stable_observation('sam-isolated'),'Alex state contaminated Sam')
     print('Candy Pop native touch, pause/resume, same board after re-entry and cold restart, two isolated profiles PASS')
 
 if __name__=='__main__':

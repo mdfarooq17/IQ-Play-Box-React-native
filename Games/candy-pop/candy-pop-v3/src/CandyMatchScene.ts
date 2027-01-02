@@ -166,7 +166,7 @@ export class CandyMatchScene extends Phaser.Scene {
           const tileColor = isEven ? 0x2e1f47 : 0x3b2859;
           this.add
             .rectangle(x, y, this.tileSize - 3, this.tileSize - 3, tileColor, 0.92)
-            .setStrokeStyle(1, 0x7c3aed, 0.3);
+            .setStrokeStyle(1, 0x7c3aed, 0.3).setDepth(0);
         }
 
         const cell: Cell = {
@@ -194,7 +194,8 @@ export class CandyMatchScene extends Phaser.Scene {
   private createFrostingSprite(row: number, col: number, layers: number) {
     const { x, y } = this.getCellPos(row, col);
     const s = this.tileSize - 6;
-    const container = this.add.container(x, y);
+    // Candy and frosting must stay above ALL board tiles after gravity moves them.
+    const container = this.add.container(x, y).setDepth(10);
     const g = this.add.graphics();
     if (layers >= 2) {
       g.fillStyle(0x93c5fd, 1);
@@ -243,7 +244,8 @@ export class CandyMatchScene extends Phaser.Scene {
   ) {
     const { x, y } = this.getCellPos(row, col);
     const r = this.tileSize * 0.37;
-    const container = this.add.container(x, y);
+    // Candy and frosting must stay above ALL board tiles after gravity moves them.
+    const container = this.add.container(x, y).setDepth(10);
     const g = this.add.graphics();
 
     if (special === 'color-bomb') {
@@ -465,12 +467,27 @@ export class CandyMatchScene extends Phaser.Scene {
     this.finishTurn();
   }
 
+  private settleSprites() {
+    // The board checkpoint is logical and settled; remove any residual
+    // tween transform so the displayed board is exactly the restored board.
+    // Particle bursts and celebration callouts are independent and keep running.
+    for (const cell of this.grid.flat()) {
+      const pos = this.getCellPos(cell.row, cell.col);
+      for (const sprite of [cell.sprite,cell.frostingSprite]) {
+        if (!sprite) continue;
+        this.tweens.killTweensOf(sprite);
+        sprite.setPosition(pos.x,pos.y).setScale(1).setAlpha(1).setDepth(10);
+      }
+    }
+  }
+
   private finishTurn() {
     const allGoalsDone = this.goalsState.every((g) => g.count <= 0);
     if (!allGoalsDone && this.movesLeft > 0 && !this.hasValidMoves()) {
       this.showCallout('Shuffling!');
       this.shuffleBoard();
     }
+    this.settleSprites();
     this.isBusy = false;
     this.emitHud();
     this.callbacks.onSettled(this.snapshot());
@@ -504,7 +521,7 @@ export class CandyMatchScene extends Phaser.Scene {
     for (let i = 0; i < 6; i++) {
       const angle = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
       const speed = 26 + Math.random() * 34;
-      const p = this.add.circle(x, y, 4 + Math.random() * 3, colorHex, 1);
+      const p = this.add.circle(x, y, 4 + Math.random() * 3, colorHex, 1).setDepth(20);
       this.tweens.add({
         targets: p,
         x: x + Math.cos(angle) * speed,
@@ -688,7 +705,7 @@ export class CandyMatchScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const t = this.add.text(width / 2, height / 2, text, {
       fontSize: '36px', fontStyle: 'bold', color: '#fef08a', stroke: '#831843', strokeThickness: 7,
-    }).setOrigin(0.5).setScale(0.6);
+    }).setOrigin(0.5).setScale(0.6).setDepth(30);
 
     this.tweens.add({
       targets: t, y: height / 2 - 55, scale: 1.15, alpha: 0, duration: 850, ease: 'Back.easeOut',

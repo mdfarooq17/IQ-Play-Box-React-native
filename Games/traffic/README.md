@@ -1,3 +1,5 @@
-# Traffic Tangle
+# Traffic Escape — original 9.0.0 migration
 
-Clear the traffic jam. Catalog preview only. This folder owns its manifest and cover. When porting the game, add its own index.html, gameplay scripts, styles, assets and level data here. Verify offline play and register the host before marking it playable.
+User-owned source: IQ-Play-Box-v2.3-Source.zip, Library libfile_3e9b3d9656648191a5f5540e3ce5ff6e. Original HTML path packages/games/traffic-jam/src/game.html, SHA256 c049649790398b09e102e7bb34c34ad11da7a8077090011025b6d2127d282204. Original board generator, 100 deterministic levels, graphics and gameplay retained. All levels available in preview; completion stars and current state saved through IQ Play Box SDK per profile. Optional host preview rewards only, no fake ads or direct ad integration. Original local audio cues adapted from v2.3 browser-audio service; no network, localStorage or external scripts.
+
+Native integration candidate: exact deterministic per-level vehicle bounds in host validator, optional preview rewards only, acknowledged lifecycle, game-specific host cover. Android emulator verification remains the merge gate. In-flight animation normalizes to stable accepted actions on checkpoint reload. Test browser and deterministic puzzle verification before registering.
