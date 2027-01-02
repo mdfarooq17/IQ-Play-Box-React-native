@@ -69,12 +69,30 @@ def wait_state_ack(state,baseline,timeout=10):
     capture('pause-ack-timeout')
     raise AssertionError('Missing native lifecycle ACK: '+state)
 
+def wait_search_field(predicate,description,attempts=8):
+    for _ in range(attempts):
+        for node in m.dump():
+            if node.get('class')=='android.widget.EditText' and predicate(node):
+                return node
+        time.sleep(.5)
+    capture('search-field-failure')
+    raise AssertionError('Search field '+description)
+
 def open_game(game,search):
+    if any(n.get('content-desc')=='Close search' for n in m.dump()):
+        find('Close search',tap=True)
     find('Search games',tap=True)
+    # React Native autoFocus may complete after the cold route mount. Observe
+    # and explicitly tap the actual text input, then verify focus and text.
+    field=wait_search_field(lambda n:True,'did not appear')
+    l,t,r,b=map(int,re.findall(r'\d+',field.get('bounds','')))
+    shell('input','tap',(l+r)//2,(t+b)//2)
+    wait_search_field(lambda n:n.get('focused')=='true','did not gain focus')
     shell('input','text',search)
-    time.sleep(.5)
+    wait_search_field(lambda n:n.get('text')==search,'did not receive entered query')
     if b'mInputShown=true' in shell('dumpsys','input_method'):
         shell('input','keyevent','4')
+    wait_search_field(lambda n:n.get('text')==search,'query was lost after keyboard close')
     find(game+' play free',tap=True)
     baseline=shell('logcat','-d','-s','ReactNativeJS').decode(errors='replace')
     find('Play free',tap=True)
