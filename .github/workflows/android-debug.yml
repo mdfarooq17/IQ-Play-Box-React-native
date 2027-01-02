@@ -114,6 +114,8 @@ jobs:
           emulator -list-avds | grep -x iqtest
           emulator -avd iqtest -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader > /tmp/emu.log 2>&1 &
           timeout 360 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail /tmp/emu.log; exit 1; }
+          timeout 60 bash -c 'until adb shell getprop init.svc.bootanim 2>/dev/null | grep -q stopped; do sleep 2; done'
+          sleep 10
           adb shell input keyevent 82
           adb shell svc wifi disable
           adb shell svc data disable
@@ -123,6 +125,7 @@ jobs:
           # suppress the test exit status. All data is a synthetic CI profile.
           trap 'rc=$?; if [ "$rc" -ne 0 ]; then timeout 15 adb exec-out screencap -p > screens/failure.png || true; timeout 15 adb logcat -d -s ReactNativeJS AndroidRuntime chromium > screens/failure-logcat.txt || true; timeout 15 adb shell dumpsys activity activities > screens/failure-foreground.txt || true; fi; exit "$rc"' EXIT
           python3 Scripts/test_android_ui_dump.py
+          python3 Scripts/android_test_bootstrap.py
           if [ '${{ matrix.suite }}' = 'legacy' ]; then
             python3 Scripts/android-ui.py
             python3 Scripts/candy-android-ui.py
