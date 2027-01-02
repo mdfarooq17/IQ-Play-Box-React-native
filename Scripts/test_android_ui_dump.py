@@ -29,6 +29,31 @@ class FreshDumpTests(TestCase):
         self.assertEqual(calls.count(('uiautomator','dump','/tmp/ui.xml')),3)
         self.assertNotIn(('cat','/tmp/ui.xml'),calls)
 
+    @mock.patch('android_ui_dump.time.sleep')
+    def test_dump_timeout_retries_only_alive_device(self,sleep):
+        count=[0]
+        def shell(*args):
+            if args[0]=='rm':return b''
+            if args[0]=='getprop':return b'1'
+            if args[0]=='uiautomator':
+                count[0]+=1
+                if count[0]==1:raise subprocess.TimeoutExpired(args,30)
+                return b'Dumped'
+            return b'<hierarchy><node text="fresh"/></hierarchy>'
+        self.assertEqual(fresh_nodes(shell,'/tmp/ui.xml')[0].get('text'),'fresh')
+        self.assertEqual(count[0],2)
+        sleep.assert_called_once_with(1)
+
+    @mock.patch('android_ui_dump.time.sleep')
+    def test_dead_device_timeout_not_retried(self,sleep):
+        def shell(*args):
+            if args[0]=='rm':return b''
+            if args[0]=='getprop':return b''
+            raise subprocess.TimeoutExpired(args,30)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            fresh_nodes(shell,'/tmp/ui.xml')
+        sleep.assert_not_called()
+
     def test_other_failure_is_not_retried(self):
         def shell(*args):
             if args[0]=='rm':return b''

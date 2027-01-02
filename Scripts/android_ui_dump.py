@@ -9,6 +9,11 @@ def fresh_nodes(shell,path):
         shell('rm','-f',path)
         try:
             result=shell('uiautomator','dump',path)
+        except subprocess.TimeoutExpired:
+            # Only retry an actual dump timeout while the emulator is alive.
+            # If adb has disconnected or boot-complete is lost, propagate failure.
+            if attempt==2 or shell('getprop','sys.boot_completed').strip()!=b'1':
+                raise
         except subprocess.CalledProcessError as exc:
             if (exc.returncode!=137 and b'null root' not in (exc.output or b'').lower() and b'could not get idle state' not in (exc.output or b'').lower()) or attempt==2:
                 raise

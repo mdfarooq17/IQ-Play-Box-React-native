@@ -3,11 +3,12 @@
 Uses the native-embedded HTML (no debug injection, no forged checkpoints).
 Static first-level tap coordinates are derived from original deterministic
 generation and projected into the real accessible canvas rectangle. The
-preceding smoke tests create Sam and Alex.
+independent fresh emulator creates fictional Sam and Alex profiles.
 """
 from pathlib import Path
 import importlib.util
 import time
+import re
 
 spec=importlib.util.spec_from_file_location('candy_helpers',Path(__file__).with_name('candy-android-ui.py'))
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
@@ -15,6 +16,28 @@ find,shell,launch,switch=m.find,m.shell,m.launch,m.switch
 
 def capture(name):
     m.capture('traffic-bus-'+name)
+
+def create_player(name):
+    # Fresh local fictional profiles; tap the actual edit field, not its label.
+    deadline=time.monotonic()+30
+    field=None
+    while time.monotonic()<deadline:
+        for node in m.dump():
+            if node.get('class')=='android.widget.EditText':
+                field=tuple(map(int,re.findall(r'\d+',node.get('bounds',''))))
+                break
+        if field:break
+        time.sleep(.5)
+    assert field and len(field)==4,'Nickname edit field missing'
+    l,t,r,b=field
+    shell('input','tap',(l+r)//2,(t+b)//2)
+    shell('input','text',name)
+    time.sleep(1)
+    if b'mInputShown=true' in shell('dumpsys','input_method'):
+        shell('input','keyevent','4')
+    find('6–8 years',tap=True)
+    find('Start playing',tap=True)
+    find('Home')
 
 def open_game(game,search):
     find('Search games',tap=True)
@@ -46,7 +69,8 @@ def start_bus():
     find('PLAY LEVEL 1',tap=True)
 
 def run():
-    launch()
+    shell('am','start','-W','-n',m.APP+'/.MainActivity')
+    create_player('Sam')
     open_game('Traffic Escape','Traffic')
     start_traffic()
     find('5 cars left')
@@ -75,7 +99,9 @@ def run():
     find('0/4 stands')
     capture('bus-restored')
     leave_game()
-    switch('Alex')
+    find('Profile',tap=True);find('Log out',tap=True)
+    find('Who’s playing?');find('+ Add player',tap=True)
+    create_player('Alex')
     open_game('Traffic Escape','Traffic')
     start_traffic()
     find('5 cars left')

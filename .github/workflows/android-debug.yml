@@ -87,6 +87,10 @@ jobs:
     needs: android-preview
     runs-on: ubuntu-latest
     timeout-minutes: 32
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [legacy, traffic-bus]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -115,12 +119,15 @@ jobs:
           adb shell svc data disable
           adb install IQ-Play-Box-preview.apk
           python3 Scripts/test_android_ui_dump.py
-          python3 Scripts/android-ui.py
-          python3 Scripts/candy-android-ui.py
-          python3 Scripts/traffic-bus-android-ui.py
+          if [ '${{ matrix.suite }}' = 'legacy' ]; then
+            python3 Scripts/android-ui.py
+            python3 Scripts/candy-android-ui.py
+          else
+            python3 Scripts/traffic-bus-android-ui.py
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-ui
+          name: android-ui-${{ matrix.suite }}
           path: screens/*.png
           retention-days: 7
